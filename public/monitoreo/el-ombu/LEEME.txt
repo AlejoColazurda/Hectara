@@ -1,0 +1,1 @@
+Fotos y videos de las cámaras de El Ombú (ver src/data/monitoreo.ts).

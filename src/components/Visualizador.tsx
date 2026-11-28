@@ -6,6 +6,7 @@ import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/a
 import { UMBRAL_COBERTURA, diagnosticar } from "@/lib/diagnostico";
 import { VARIABLES_BASE } from "@/lib/respuestas";
 import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
+import MonitoreoLote from "./MonitoreoLote";
 import SelectorCampo from "./SelectorCampo";
 import { Badge, Card, SEMAFORO_STYLE, ScoreRing, SemaforoLuces, cx } from "./ui";
 
@@ -41,20 +42,66 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
             <SelectorCampo value={campoId} onChange={onCampo} />
           </div>
 
-          {/* Fila 1: puntaje + KPIs */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.25fr_1fr_1fr_1fr]">
-            <Card className={cx("flex items-center gap-4 border p-5", s.ring)}>
-              <SemaforoLuces estado={d.semaforo} />
-              <ScoreRing score={d.puntaje} estado={d.semaforo} size={92} />
-              <div>
-                <p className="text-xs text-faint">Salud del suelo</p>
-                <p className={cx("text-lg font-semibold", s.text)}>{s.label}</p>
-                <p className="mt-1 text-xs text-muted">{campo.rotacion}</p>
+          {/* Arriba: indicadores y NDVI a la izquierda; monitoreo del lote (satélite y cámaras) a la derecha */}
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.45fr_1fr]">
+            <div className="space-y-4">
+              <Card className={cx("flex items-center gap-4 border p-5", s.ring)}>
+                <SemaforoLuces estado={d.semaforo} />
+                <ScoreRing score={d.puntaje} estado={d.semaforo} size={92} />
+                <div>
+                  <p className="text-xs text-faint">Salud del suelo</p>
+                  <p className={cx("text-lg font-semibold", s.text)}>{s.label}</p>
+                  <p className="mt-1 text-xs text-muted">{campo.rotacion}</p>
+                </div>
+              </Card>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <Kpi icon={<Percent size={17} />} tone="red" label="Reposición" value={`${Math.round(d.balance.reposicionPct)}%`} sub="de P y S extraídos" />
+              <Kpi icon={<TrendingDown size={17} />} tone="amber" label="Pérdida patrimonial" value={`${fmtUsd(d.balance.usdHa, 1)}`} sub="por hectárea y campaña" />
+              <Kpi icon={<Landmark size={17} />} highlight label="Impacto en el lote" value={fmtUsd(d.balance.usdTotal)} sub={`${fmtUsd(d.balance.usdHa, 1)} × ${campo.hectareas} ha`} />
+                </div>
+              <Card className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold">Índice verde (NDVI) · últimos 36 meses</p>
+                    <p className="text-xs text-faint">Qué tan cubierto de cultivo vivo estuvo el lote, mes a mes</p>
+                  </div>
+                  <Badge tone={d.mesesSinCobertura >= 6 ? "amber" : "green"} icon={<Leaf size={12} />}>
+                    {12 - d.mesesSinCobertura} de 12 meses con cobertura
+                  </Badge>
+                </div>
+                <div className="mt-4 h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={campo.ndviHistory} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="ndvi" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#2E7D4A" stopOpacity={0.25} />
+                          <stop offset="100%" stopColor="#2E7D4A" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid stroke="#E4E1D6" vertical={false} />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "#8A8F86" }} interval={2} tickLine={false} axisLine={false} />
+                      <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tick={{ fontSize: 11, fill: "#8A8F86" }} tickLine={false} axisLine={false} />
+                      <Tooltip
+                        formatter={(v) => [fmtNum(Number(v), 2), "NDVI"]}
+                        labelFormatter={(l, p) => `${l} · ${p?.[0]?.payload?.cultivo ?? ""}`}
+                        contentStyle={{ borderRadius: 12, border: "1px solid #E4E1D6", fontSize: 12 }}
+                      />
+                      <ReferenceLine y={UMBRAL_COBERTURA} stroke="#2E7D4A" strokeDasharray="4 4" label={{ value: "Umbral de cobertura", position: "insideTopRight", fontSize: 10, fill: "#2E7D4A" }} />
+                      <Area type="monotone" dataKey="ndvi" stroke="#2E7D4A" strokeWidth={2.2} fill="url(#ndvi)" dot={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+                {campo.riesgoArroyo !== "Bajo" && (
+                  <div className="mt-3 flex gap-3 rounded-xl bg-water-soft px-3.5 py-2.5">
+                    <WavesHorizontal size={17} className="mt-0.5 shrink-0 text-water" />
+                    <p className="text-[13px] text-muted">
+                      <span className="font-semibold text-water">Arroyo cercano · riesgo hídrico {campo.riesgoArroyo.toLowerCase()}.</span> Con {d.mesesSinCobertura} meses de suelo pelado por año aumenta la erosión hacia el curso de agua.
+                    </p>
+                  </div>
+                )}
+              </Card>
               </div>
-            </Card>
-            <Kpi icon={<Percent size={17} />} tone="red" label="Reposición" value={`${Math.round(d.balance.reposicionPct)}%`} sub="de P y S extraídos" />
-            <Kpi icon={<TrendingDown size={17} />} tone="amber" label="Pérdida patrimonial" value={`${fmtUsd(d.balance.usdHa, 1)}`} sub="por hectárea y campaña" />
-            <Kpi icon={<Landmark size={17} />} highlight label="Impacto en el lote" value={fmtUsd(d.balance.usdTotal)} sub={`${fmtUsd(d.balance.usdHa, 1)} × ${campo.hectareas} ha`} />
+            <MonitoreoLote campoId={campoId} key={campoId} />
           </div>
 
           {/* Datos reales de hoy: alquiler vs. pérdida, mercado y clima del lote */}
@@ -64,51 +111,9 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
             <TarjetaClima campoId={campoId} />
           </div>
 
-          {/* Fila 2: NDVI + balance */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-            <Card className="p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-semibold">Índice verde (NDVI) · últimos 36 meses</p>
-                  <p className="text-xs text-faint">Qué tan cubierto de cultivo vivo estuvo el lote, mes a mes</p>
-                </div>
-                <Badge tone={d.mesesSinCobertura >= 6 ? "amber" : "green"} icon={<Leaf size={12} />}>
-                  {12 - d.mesesSinCobertura} de 12 meses con cobertura
-                </Badge>
-              </div>
-              <div className="mt-4 h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={campo.ndviHistory} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="ndvi" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#2E7D4A" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#2E7D4A" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="#E4E1D6" vertical={false} />
-                    <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "#8A8F86" }} interval={2} tickLine={false} axisLine={false} />
-                    <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tick={{ fontSize: 11, fill: "#8A8F86" }} tickLine={false} axisLine={false} />
-                    <Tooltip
-                      formatter={(v) => [fmtNum(Number(v), 2), "NDVI"]}
-                      labelFormatter={(l, p) => `${l} · ${p?.[0]?.payload?.cultivo ?? ""}`}
-                      contentStyle={{ borderRadius: 12, border: "1px solid #E4E1D6", fontSize: 12 }}
-                    />
-                    <ReferenceLine y={UMBRAL_COBERTURA} stroke="#2E7D4A" strokeDasharray="4 4" label={{ value: "Umbral de cobertura", position: "insideTopRight", fontSize: 10, fill: "#2E7D4A" }} />
-                    <Area type="monotone" dataKey="ndvi" stroke="#2E7D4A" strokeWidth={2.2} fill="url(#ndvi)" dot={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              {campo.riesgoArroyo !== "Bajo" && (
-                <div className="mt-3 flex gap-3 rounded-xl bg-water-soft px-3.5 py-2.5">
-                  <WavesHorizontal size={17} className="mt-0.5 shrink-0 text-water" />
-                  <p className="text-[13px] text-muted">
-                    <span className="font-semibold text-water">Arroyo cercano · riesgo hídrico {campo.riesgoArroyo.toLowerCase()}.</span> Con {d.mesesSinCobertura} meses de suelo pelado por año aumenta la erosión hacia el curso de agua.
-                  </p>
-                </div>
-              )}
-            </Card>
-
-            <Card className="p-5">
+          {/* Balance de nutrientes */}
+            <Card className="grid grid-cols-1 gap-5 p-5 md:grid-cols-[1.3fr_1fr]">
+              <div>
               <p className="font-semibold">Extraído vs. repuesto</p>
               <p className="text-xs text-faint">kg/ha por nutriente · {campo.campania.cultivo} {fmtNum(campo.campania.rindeTnHa)} t/ha</p>
               <div className="mt-4 h-48">
@@ -124,7 +129,8 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="mt-3 overflow-hidden rounded-xl border border-line text-[12.5px]">
+              </div>
+              <div className="self-center overflow-hidden rounded-xl border border-line text-[12.5px]">
                 {d.balance.lineas
                   .filter((l) => l.cuentaEnDeuda)
                   .map((l) => (
@@ -139,7 +145,6 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                 </div>
               </div>
             </Card>
-          </div>
 
           <Simulador campoId={campoId} arrPuntaje={arr.puntaje} arrNombre={arr.nombre} onPreguntar={onPreguntar} key={campoId} />
         </div>
