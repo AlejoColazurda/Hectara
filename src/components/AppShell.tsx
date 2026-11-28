@@ -1,9 +1,11 @@
 "use client";
 
-import { Menu, MessageSquarePlus } from "lucide-react";
+import { Menu, MessageSquarePlus, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
-import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, tareasDeEjemplo, type Chat, type Frecuencia, type Tarea } from "@/lib/almacen";
+import { useClerk, useUser } from "@clerk/nextjs";
+import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, sinImagenes, tareasDeEjemplo, type Chat, type Frecuencia, type Guardado, type Tarea } from "@/lib/almacen";
+import Bienvenida from "./Bienvenida";
 import { responder, type Mensaje } from "@/lib/respuestas";
 import ChatView from "./ChatView";
 import type { ImagenAdjunta } from "./Composer";
@@ -16,6 +18,7 @@ import Visualizador from "./Visualizador";
 import { cx } from "./ui";
 
 type Vista = "chat" | "visualizador";
+const CLAVE_MODO = "hectara:modo";
 
 export default function AppShell() {
   const [seccion, setSeccion] = useState<Seccion>("chat");
@@ -43,26 +46,84 @@ export default function AppShell() {
     chatsRef.current = chats;
   }, [chats]);
 
-  // Al abrir: recupera chats y campos creados de este navegador.
+  // ---------- Cuenta: sesión de Clerk o modo demo ----------
+  const { isLoaded, isSignedIn, user } = useUser();
+  const { signOut } = useClerk();
+  const [modoDemo, setModoDemo] = useState<boolean | null>(null);
+  const [estadoGuardado, setEstadoGuardado] = useState<"ok" | "guardando" | "error">("ok");
   useEffect(() => {
-    const g = cargar();
-    if (g) {
-      registrarCreados(g.creados);
-      /* eslint-disable react-hooks/set-state-in-effect -- se lee localStorage después de montar para no desincronizar el HTML del servidor */
-      setCreados(g.creados);
-      setChats(g.chats);
-      setTareas(g.tareas ?? tareasDeEjemplo(Date.now()));
-    } else {
-      setChats(chatsDeEjemplo(Date.now()));
-      setTareas(tareasDeEjemplo(Date.now()));
-    }
-    setCargado(true);
-    setAhora(Date.now());
-    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage se lee recién al montar
+    setModoDemo(localStorage.getItem(CLAVE_MODO) === "demo");
   }, []);
+  // "demo" guarda en este navegador; con sesión, cada usuario tiene su archivo en el servidor.
+  const cuenta = isLoaded && isSignedIn && user ? user.id : modoDemo ? "demo" : null;
+
+  // Al entrar: recupera chats, campos creados y tareas de la cuenta.
   useEffect(() => {
-    if (cargado) guardar({ chats, creados, tareas });
-  }, [chats, creados, tareas, cargado]);
+    if (!cuenta) return;
+    let vivo = true;
+    (async () => {
+      let g: Guardado | null = null;
+      if (cuenta === "demo") g = cargar();
+      else {
+        try {
+          const r = await fetch("/api/mis-datos");
+          if (r.ok) g = (await r.json()).datos ?? null;
+        } catch {
+          /* sin red: arranca con los ejemplos */
+        }
+      }
+      if (!vivo) return;
+      if (g) {
+        registrarCreados(g.creados);
+        setCreados(g.creados);
+        setChats(g.chats);
+        setTareas(g.tareas ?? tareasDeEjemplo(Date.now()));
+      } else {
+        setChats(chatsDeEjemplo(Date.now()));
+        setTareas(tareasDeEjemplo(Date.now()));
+      }
+      setAhora(Date.now());
+      setCargado(true);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [cuenta]);
+
+  // Guarda cada cambio: al instante en el navegador (demo) o 1,5 s después en el servidor.
+  useEffect(() => {
+    if (!cargado || !cuenta) return;
+    if (cuenta === "demo") {
+      guardar({ chats, creados, tareas });
+      return;
+    }
+    const t = setTimeout(async () => {
+      setEstadoGuardado("guardando");
+      try {
+        const r = await fetch("/api/mis-datos", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chats: sinImagenes(chats), creados, tareas }),
+        });
+        setEstadoGuardado(r.ok ? "ok" : "error");
+      } catch {
+        setEstadoGuardado("error");
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [chats, creados, tareas, cargado, cuenta]);
+
+  const entrarDemo = () => {
+    localStorage.setItem(CLAVE_MODO, "demo");
+    setModoDemo(true);
+  };
+  const salir = async () => {
+    localStorage.removeItem(CLAVE_MODO);
+    if (isSignedIn) await signOut();
+    // Recarga para limpiar los campos creados de la cuenta anterior que quedaron en memoria.
+    window.location.reload();
+  };
 
   const mensajes = chats.find((c) => c.id === chatActivoId)?.mensajes ?? [];
 
@@ -239,9 +300,26 @@ export default function AppShell() {
 
   const titulo = chatActivoId ? chats.find((c) => c.id === chatActivoId)?.titulo : campoVista ? getCampo(campoVista).nombre : null;
 
+  // Entrada: mientras se sabe si hay sesión, el logo; sin sesión ni demo, la bienvenida.
+  if (!isLoaded || modoDemo === null || (cuenta && !cargado)) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-canvas">
+        <span className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-brand text-white">
+          <ShieldCheck size={24} />
+        </span>
+      </div>
+    );
+  }
+  if (!cuenta) return <Bienvenida onProbar={entrarDemo} />;
+
+  const usuario = isSignedIn && user ? { nombre: user.fullName || user.firstName || user.primaryEmailAddress?.emailAddress || "Mi cuenta", imagen: user.imageUrl, email: user.primaryEmailAddress?.emailAddress } : null;
+
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar
+        usuario={usuario}
+        estadoGuardado={usuario ? estadoGuardado : null}
+        onSalir={salir}
         seccion={seccion}
         onSeccion={(s) => {
           setSeccion(s);
@@ -321,6 +399,7 @@ export default function AppShell() {
               onAbrirChat={abrirChat}
               onAbrirCampo={abrirCampo}
               onCrearCampo={() => setCreandoCampo(true)}
+              nombre={usuario?.nombre.split(" ")[0]}
               ahora={ahora}
             />
           )}

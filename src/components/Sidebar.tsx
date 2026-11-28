@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronDown, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
+import { CalendarClock, ChevronDown, Cloud, CloudCheck, CloudOff, LogIn, LogOut, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
 import { useState } from "react";
 import { campos, propietaria } from "@/data/campos";
 import type { Chat } from "@/lib/almacen";
@@ -20,6 +20,9 @@ interface Props {
   onToggle: () => void;
   mobileOpen: boolean; // solo celular: panel superpuesto
   onCloseMobile: () => void;
+  usuario: { nombre: string; imagen?: string; email?: string } | null; // null = modo demo
+  estadoGuardado: "ok" | "guardando" | "error" | null;
+  onSalir: () => void;
 }
 
 export default function Sidebar(props: Props) {
@@ -79,7 +82,11 @@ function PanelCompleto({
   onAbrirCampo,
   onAbrirChat,
   onCrearCampo,
+  usuario,
+  estadoGuardado,
+  onSalir,
 }: Props & { className: string; onCerrar: () => void }) {
+  const [menuCuenta, setMenuCuenta] = useState(false);
   const [cerrados, setCerrados] = useState<Record<string, boolean>>({});
   const ordenados = [...chats].sort((a, b) => b.creado - a.creado);
   const sueltos = ordenados.filter((c) => !c.campoId);
@@ -170,12 +177,43 @@ function PanelCompleto({
         ))}
       </div>
 
-      <div className="border-t border-line p-2">
-        <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.04]">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">{propietaria.iniciales}</span>
-          <span className="flex-1 text-left">
-            <span className="block text-[13.5px] font-medium leading-tight">{propietaria.nombre}</span>
-            <span className="block text-xs text-faint">{propietaria.plan}</span>
+      <div className="relative border-t border-line p-2">
+        {menuCuenta && (
+          <div className="absolute bottom-full left-2 right-2 mb-1 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-lg">
+            {usuario?.email && <p className="truncate px-3 py-2 text-xs text-faint">{usuario.email}</p>}
+            <button onClick={onSalir} className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13.5px] hover:bg-subtle">
+              {usuario ? <LogOut size={15} /> : <LogIn size={15} />}
+              {usuario ? "Cerrar sesión" : "Iniciar sesión con Google o Microsoft"}
+            </button>
+          </div>
+        )}
+        <button onClick={() => setMenuCuenta((v) => !v)} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.04]">
+          {usuario?.imagen ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={usuario.imagen} alt="" className="h-7 w-7 rounded-full object-cover" />
+          ) : (
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">{usuario ? usuario.nombre.slice(0, 1).toUpperCase() : propietaria.iniciales}</span>
+          )}
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block truncate text-[13.5px] font-medium leading-tight">{usuario ? usuario.nombre : propietaria.nombre}</span>
+            <span className="flex items-center gap-1 text-xs text-faint">
+              {!usuario && "Modo demo · sin cuenta"}
+              {usuario && estadoGuardado === "guardando" && (
+                <>
+                  <Cloud size={11} /> Guardando…
+                </>
+              )}
+              {usuario && estadoGuardado === "ok" && (
+                <>
+                  <CloudCheck size={11} /> Guardado en tu cuenta
+                </>
+              )}
+              {usuario && estadoGuardado === "error" && (
+                <span className="flex items-center gap-1 text-red">
+                  <CloudOff size={11} /> No se pudo guardar
+                </span>
+              )}
+            </span>
           </span>
           <ChevronsUpDown size={15} className="text-faint" />
         </button>

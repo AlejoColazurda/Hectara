@@ -12,7 +12,7 @@ export interface Chat {
 
 const CLAVE = "hectara:v1";
 
-interface Guardado {
+export interface Guardado {
   chats: Chat[];
   creados: CamposCreados;
   tareas?: Tarea[];
@@ -75,6 +75,9 @@ export function chatsDeEjemplo(ahora = BASE_EJEMPLOS): Chat[] {
 
 export const VACIO: CamposCreados = { campos: [], arrendatarios: [], contratos: [] };
 
+// Las fotos adjuntas no se guardan: ocupan mucho (en el navegador y en el servidor).
+export const sinImagenes = (chats: Chat[]): Chat[] => chats.map((c) => ({ ...c, mensajes: c.mensajes.map((m) => (m.imagen ? { ...m, imagen: undefined } : m)) }));
+
 export function cargar(): Guardado | null {
   try {
     const raw = localStorage.getItem(CLAVE);
@@ -90,8 +93,7 @@ export function cargar(): Guardado | null {
 export function guardar(g: Guardado) {
   try {
     // Las fotos adjuntas no se guardan: ocupan mucho y localStorage tiene ~5 MB.
-    const chats = g.chats.map((c) => ({ ...c, mensajes: c.mensajes.map((m) => (m.imagen ? { ...m, imagen: undefined } : m)) }));
-    localStorage.setItem(CLAVE, JSON.stringify({ ...g, chats }));
+    localStorage.setItem(CLAVE, JSON.stringify({ ...g, chats: sinImagenes(g.chats) }));
   } catch {
     /* sin espacio o modo privado: la app sigue funcionando en memoria */
   }

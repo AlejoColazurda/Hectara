@@ -23,6 +23,7 @@ interface Props {
   onAbrirCampo: (id: string) => void;
   onCrearCampo: () => void;
   ahora: number | null; // hora actual, se lee al montar (null durante el pre-render)
+  nombre?: string; // nombre de pila de quien inició sesión (en demo, el de la dueña de ejemplo)
 }
 
 const SUGERENCIAS = [
@@ -53,7 +54,7 @@ export default function ChatView(props: Props) {
               <ShieldCheck size={28} />
             </span>
           </div>
-          <h1 className="text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[34px]">Hola, {propietaria.nombre.split(" ")[0]}. ¿Qué analizamos hoy?</h1>
+          <h1 className="text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[34px]">Hola, {props.nombre ?? propietaria.nombre.split(" ")[0]}. ¿Qué analizamos hoy?</h1>
           <p className="mt-2 max-w-[470px] text-center text-[15px] leading-relaxed text-muted">
             Preguntá por tus campos y obtené <span className="font-medium text-accent">diagnósticos, US$ en juego y cláusulas</span> para tus contratos al instante.
           </p>
