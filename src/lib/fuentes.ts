@@ -4,13 +4,26 @@
 // - Bolsa de Comercio de Rosario: precios pizarra en $/t (se lee la página pública).
 
 const TTL_MS = 30 * 60_000; // 30 minutos de caché en memoria por instancia
+const MAX_ENTRADAS = 500;
 const cache = new Map<string, { hasta: number; valor: unknown }>();
 
 async function conCache<T>(clave: string, fn: () => Promise<T>): Promise<T> {
   const c = cache.get(clave);
   if (c && c.hasta > Date.now()) return c.valor as T;
   const valor = await fn();
-  if (valor !== null) cache.set(clave, { hasta: Date.now() + TTL_MS, valor });
+  if (valor !== null) {
+    cache.delete(clave);
+    cache.set(clave, { hasta: Date.now() + TTL_MS, valor });
+    // Tope de memoria: primero salen las vencidas y, si no alcanza, las más viejas.
+    if (cache.size > MAX_ENTRADAS) {
+      const ahora = Date.now();
+      for (const [k, v] of cache) if (v.hasta <= ahora) cache.delete(k);
+      for (const k of cache.keys()) {
+        if (cache.size <= MAX_ENTRADAS) break;
+        cache.delete(k);
+      }
+    }
+  }
   return valor;
 }
 
