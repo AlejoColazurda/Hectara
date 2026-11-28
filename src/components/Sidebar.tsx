@@ -132,10 +132,19 @@ function PanelCompleto({
                 >
                   <ChevronDown size={14} className={cx("transition-transform", !abierto && "-rotate-90")} />
                 </button>
-                <button onClick={() => onAbrirCampo(c.id)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-2 text-left text-[13.5px] font-medium" title={`Abrir ${c.nombre}`}>
+                <button onClick={() => onAbrirCampo(c.id)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 text-left text-[13.5px] font-medium" title={`Abrir ${c.nombre}`}>
                   <MapPin size={13} className="shrink-0 text-brand" />
                   <span className="truncate">{c.nombre}</span>
-                  <span className="ml-auto shrink-0 text-[11px] font-normal text-faint">{propios.length || ""}</span>
+                  <span className="ml-auto shrink-0 text-[11px] font-normal text-faint group-hover:hidden">{propios.length || ""}</span>
+                </button>
+                {/* Nuevo chat dentro de este campo: abre el campo listo para preguntar */}
+                <button
+                  onClick={() => onAbrirCampo(c.id)}
+                  title={`Nuevo chat en ${c.nombre}`}
+                  aria-label={`Nuevo chat en ${c.nombre}`}
+                  className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted hover:bg-black/[0.08] hover:text-ink md:hidden md:group-hover:flex"
+                >
+                  <Plus size={14} />
                 </button>
               </div>
               {abierto &&
