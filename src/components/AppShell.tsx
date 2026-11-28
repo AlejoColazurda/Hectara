@@ -29,7 +29,8 @@ export default function AppShell() {
   const [chatActivoId, setChatActivoId] = useState<string | null>(null);
   const [campoVista, setCampoVista] = useState<string | null>(null); // campo abierto como "proyecto"
   const [creados, setCreados] = useState<CamposCreados>(VACIO);
-  const [cargado, setCargado] = useState(false);
+  const [cuentaCargada, setCuentaCargada] = useState<string | null>(null); // de qué cuenta son los datos en memoria
+  const [puedeGuardar, setPuedeGuardar] = useState(false); // false si no se pudo leer la copia del servidor
   const [ahora, setAhora] = useState<number | null>(null);
   const [tareas, setTareas] = useState<Tarea[]>([]);
   const [ejecutando, setEjecutando] = useState<string | null>(null);
@@ -57,6 +58,9 @@ export default function AppShell() {
   }, []);
   // "demo" guarda en este navegador; con sesión, cada usuario tiene su archivo en el servidor.
   const cuenta = isLoaded && isSignedIn && user ? user.id : modoDemo ? "demo" : null;
+  // Los datos en memoria valen solo si son de la cuenta actual: si la cuenta cambia,
+  // no se muestra ni se guarda nada hasta terminar de leer la nueva.
+  const cargado = cuenta !== null && cuentaCargada === cuenta;
 
   // Al entrar: recupera chats, campos creados y tareas de la cuenta.
   useEffect(() => {
@@ -64,16 +68,22 @@ export default function AppShell() {
     let vivo = true;
     (async () => {
       let g: Guardado | null = null;
+      let lecturaOk = true;
       if (cuenta === "demo") g = cargar();
       else {
         try {
           const r = await fetch("/api/mis-datos");
           if (r.ok) g = (await r.json()).datos ?? null;
+          else lecturaOk = false;
         } catch {
-          /* sin red: arranca con los ejemplos */
+          lecturaOk = false;
         }
       }
       if (!vivo) return;
+      // Si no se pudo leer la copia del servidor, se muestran los ejemplos pero NO se guarda,
+      // para no pisar los datos reales del usuario.
+      setPuedeGuardar(lecturaOk);
+      setEstadoGuardado(lecturaOk ? "ok" : "error");
       if (g) {
         registrarCreados(g.creados);
         setCreados(g.creados);
@@ -84,7 +94,7 @@ export default function AppShell() {
         setTareas(tareasDeEjemplo(Date.now()));
       }
       setAhora(Date.now());
-      setCargado(true);
+      setCuentaCargada(cuenta);
     })();
     return () => {
       vivo = false;
@@ -98,6 +108,7 @@ export default function AppShell() {
       guardar({ chats, creados, tareas });
       return;
     }
+    if (!puedeGuardar) return;
     const t = setTimeout(async () => {
       setEstadoGuardado("guardando");
       try {
@@ -112,7 +123,7 @@ export default function AppShell() {
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [chats, creados, tareas, cargado, cuenta]);
+  }, [chats, creados, tareas, cargado, cuenta, puedeGuardar]);
 
   const entrarDemo = () => {
     localStorage.setItem(CLAVE_MODO, "demo");
