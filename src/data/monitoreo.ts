@@ -1,3 +1,4 @@
+import type { ZonaFoto } from "@/app/api/analizar-foto/route";
 // Registros de cámara del lote (modo "Cámaras" del Visualizador).
 // Los de abajo son ejemplos de El Ombú; cada usuario puede cargar los suyos desde la app
 // (se guardan en su cuenta o, en modo demo, en el navegador).
@@ -13,6 +14,7 @@ export interface RegistroCamara {
   deteccion?: string; // lo que "ve" la IA en la imagen
   resumen?: string; // comentario de la IA para la dueña (registros cargados)
   propio?: boolean; // true = lo cargó el usuario (se puede borrar)
+  zonas?: ZonaFoto[]; // áreas que marcó la IA sobre la foto
 }
 
 const F = "/monitoreo/el-ombu";

@@ -51,7 +51,7 @@ async function descargarExcelTodos(ids: string[]) {
 }
 
 // Tablero general: rendimiento de todos los campos de un vistazo, sin pasar por el chat.
-export default function ResumenCampos({ ids, onCampo }: { ids: string[]; onCampo: (id: string) => void }) {
+export default function ResumenCampos({ ids, onCampo, onVerFicha }: { ids: string[]; onCampo: (id: string) => void; onVerFicha: (campoId: string) => void }) {
   const [bajando, setBajando] = useState(false);
   const lista = filas(ids);
   const ha = lista.reduce((s, f) => s + f.c.hectareas, 0);
@@ -139,8 +139,10 @@ export default function ResumenCampos({ ids, onCampo }: { ids: string[]; onCampo
                   <td className="px-4 py-3 font-semibold text-red">{fmtUsd(d.balance.usdTotal)}</td>
                   <td className="px-4 py-3">{cobertura} de 12 meses</td>
                   <td className="px-4 py-3">
-                    <p className="max-w-[170px] truncate">{a.nombre}</p>
-                    <p className="text-xs text-faint">{a.puntaje} pts</p>
+                    <button onClick={() => onVerFicha(c.id)} title="Ver la ficha del arrendatario" className="group text-left">
+                      <p className="max-w-[170px] truncate font-medium group-hover:text-brand group-hover:underline">{a.nombre}</p>
+                      <p className="text-xs text-faint">{a.puntaje} pts · ver ficha</p>
+                    </button>
                   </td>
                   <td className="px-4 py-3">
                     <button onClick={() => onCampo(c.id)} className="inline-flex items-center gap-1 text-[13px] font-medium text-brand hover:underline">

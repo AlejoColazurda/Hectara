@@ -449,6 +449,7 @@ export default function AppShell() {
               onAgregarRegistro={(r) => setRegistros((rs) => [...rs, r])}
               onBorrarRegistro={(id) => setRegistros((rs) => rs.filter((x) => x.id !== id))}
               onNuevoCampo={() => setCreandoCampo(true)}
+              onVerFicha={setFichaCampo}
             />
           )}
         </div>

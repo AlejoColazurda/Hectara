@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, Landmark, Layers, Leaf, Percent, Scale, TrendingDown, WavesHorizontal } from "lucide-react";
+import { ChevronRight, FileText, Landmark, Layers, Leaf, Percent, Scale, TrendingDown, UserRound, WavesHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getArrendatario, getCampo } from "@/data/campos";
@@ -21,6 +21,7 @@ interface Props {
   onAgregarRegistro: (r: RegistroCamara) => void;
   onBorrarRegistro: (id: string) => void;
   onNuevoCampo: () => void;
+  onVerFicha: (campoId: string) => void; // abre la ficha del arrendatario a la derecha
 }
 
 export default function Visualizador(props: Props) {
@@ -29,7 +30,7 @@ export default function Visualizador(props: Props) {
 }
 
 // Tablero de rendimiento de los campos tildados, sin pasar por el chat.
-function VistaGeneral({ seleccion, onSeleccion, onIrAlChat, onNuevoCampo }: Props) {
+function VistaGeneral({ seleccion, onSeleccion, onIrAlChat, onNuevoCampo, onVerFicha }: Props) {
   return (
     <div className="flex h-full">
       <button onClick={onIrAlChat} className="group hidden w-10 shrink-0 flex-col items-center gap-3 border-r border-line bg-subtle pt-3 text-faint hover:text-muted md:flex" aria-label="Volver al chat">
@@ -52,7 +53,7 @@ function VistaGeneral({ seleccion, onSeleccion, onIrAlChat, onNuevoCampo }: Prop
               <p className="max-w-sm text-[13px] text-muted">Tildá uno o varios campos en el selector para ver su rendimiento comparado.</p>
             </Card>
           ) : (
-            <ResumenCampos ids={seleccion} onCampo={(id) => onSeleccion([id])} />
+            <ResumenCampos ids={seleccion} onCampo={(id) => onSeleccion([id])} onVerFicha={onVerFicha} />
           )}
         </div>
       </div>
@@ -60,7 +61,7 @@ function VistaGeneral({ seleccion, onSeleccion, onIrAlChat, onNuevoCampo }: Prop
   );
 }
 
-function VistaCampo({ campoId, onSeleccion, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro, onNuevoCampo }: Props & { campoId: string }) {
+function VistaCampo({ campoId, onSeleccion, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro, onNuevoCampo, onVerFicha }: Props & { campoId: string }) {
   const campo = getCampo(campoId);
   const d = useMemo(() => diagnosticar(campo), [campo]);
   const arr = getArrendatario(campo.arrendatarioId);
@@ -82,7 +83,18 @@ function VistaCampo({ campoId, onSeleccion, onIrAlChat, onPreguntar, registros, 
                 {campo.nombre} <span className="font-normal text-faint">· {campo.hectareas} ha · {campo.localidad}</span>
               </h1>
             </div>
-            <SelectorCampo seleccion={[campoId]} onSeleccion={onSeleccion} onNuevo={onNuevoCampo} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => onVerFicha(campoId)}
+                title="Ver la ficha del arrendatario"
+                className="inline-flex max-w-[260px] items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-[13.5px] font-medium hover:border-line-strong"
+              >
+                <UserRound size={14} className="shrink-0 text-brand" />
+                <span className="truncate">{arr.nombre}</span>
+                <span className={cx("shrink-0 rounded-full px-1.5 text-xs font-semibold", arr.puntaje >= 70 ? "bg-green-soft text-green" : arr.puntaje >= 45 ? "bg-amber-soft text-amber" : "bg-red-soft text-red")}>{arr.puntaje}</span>
+              </button>
+              <SelectorCampo seleccion={[campoId]} onSeleccion={onSeleccion} onNuevo={onNuevoCampo} />
+            </div>
           </div>
 
           {/* Arriba: indicadores y NDVI a la izquierda; monitoreo del lote (satélite y cámaras) a la derecha */}

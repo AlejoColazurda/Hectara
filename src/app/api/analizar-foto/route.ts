@@ -11,6 +11,17 @@ export interface AnalisisFoto {
   erosion: "sin señales" | "leve" | "visible";
   titulo: string; // descripción corta para la imagen
   resumen: string; // una oración para la dueña
+  zonas: ZonaFoto[]; // hasta 4 áreas marcadas sobre la foto (aproximadas)
+}
+
+// Rectángulo en % de la imagen original (0-100). Es una estimación del modelo, no una medición.
+export interface ZonaFoto {
+  etiqueta: string;
+  tipo: "cultivo" | "suelo" | "rastrojo" | "erosion" | "agua" | "otro";
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
 }
 
 const PROMPT = `Sos un agrónomo que mira fotos de cámaras fijas en lotes agrícolas de la región pampeana.
@@ -20,7 +31,8 @@ Analizá la foto y respondé SOLO un JSON con estas claves:
  "sueloDesnudoPct": número 0-100,
  "erosion": "sin señales" | "leve" | "visible",
  "titulo": "frase de 3 a 7 palabras que describa la escena",
- "resumen": "una oración en español rioplatense sobre qué implica para el suelo del lote"}
+ "resumen": "una oración en español rioplatense sobre qué implica para el suelo del lote",
+ "zonas": [hasta 4 áreas que te llevaron a esa conclusión: {"etiqueta": "2 a 4 palabras, ej. Soja en hilera, Suelo desnudo, Rastrojo de maíz, Surco de erosión", "tipo": "cultivo" | "suelo" | "rastrojo" | "erosion" | "agua" | "otro", "x": 0-100, "y": 0-100, "ancho": 0-100, "alto": 0-100}] (x, y = esquina superior izquierda; todo en % del ancho y alto de la imagen)}
 Si la imagen no es un lote agrícola, usá "No identificado" y explicalo en el resumen.`;
 
 function extraerJson(texto: string): Partial<AnalisisFoto> | null {
@@ -31,6 +43,25 @@ function extraerJson(texto: string): Partial<AnalisisFoto> | null {
   } catch {
     return null;
   }
+}
+
+const TIPOS = new Set(["cultivo", "suelo", "rastrojo", "erosion", "agua", "otro"]);
+function limpiarZonas(v: unknown): ZonaFoto[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .slice(0, 4)
+    .map((z) => {
+      const x = pct(z?.x), y = pct(z?.y);
+      return {
+        etiqueta: String(z?.etiqueta ?? "").slice(0, 40),
+        tipo: (TIPOS.has(z?.tipo) ? z.tipo : "otro") as ZonaFoto["tipo"],
+        x,
+        y,
+        ancho: Math.min(100 - x, pct(z?.ancho)),
+        alto: Math.min(100 - y, pct(z?.alto)),
+      };
+    })
+    .filter((z) => z.etiqueta && z.ancho >= 3 && z.alto >= 3);
 }
 
 const pct = (v: unknown) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
@@ -73,6 +104,7 @@ export async function POST(req: Request) {
         erosion: datos.erosion === "visible" || datos.erosion === "leve" ? datos.erosion : "sin señales",
         titulo: String(datos.titulo ?? "Registro de cámara").slice(0, 80),
         resumen: String(datos.resumen ?? "").slice(0, 300),
+        zonas: limpiarZonas(datos.zonas),
       };
       return Response.json({ analisis });
     } catch (e) {
