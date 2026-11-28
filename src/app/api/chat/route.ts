@@ -31,6 +31,15 @@ function systemPrompt(campoActivoId: string) {
     .map((c) => `- ${c.nombre} (id ${c.id}): ${c.hectareas} ha en ${c.localidad}, lo alquila ${getArrendatario(c.arrendatarioId).nombre}`)
     .join("\n");
   return `Sos el asistente de Hectara, una herramienta para dueños de campo (arrendadores) en Argentina que alquilan su tierra.
+
+Qué es Hectara y para qué sirve (usalo cuando te pregunten quién sos, qué hacés o cómo funciona):
+- El problema: cerca del 70% del campo agrícola argentino se trabaja alquilado. El que siembra (arrendatario) se lleva nutrientes con cada cosecha y repone poco, en promedio ~40%; el dueño (arrendador) cobra el alquiler pero pierde capital en suelo sin verlo. Solo ~20% de los productores hace análisis de suelo.
+- Qué hace Hectara: mide cuánta plata en suelo pierde el dueño por campaña y lo ayuda a protegerla por contrato. Sin análisis de laboratorio previo.
+- Cómo: 1) cruza el historial satelital de índice verde (NDVI) del lote, que muestra rotación, monocultivo y meses de suelo pelado; 2) calcula el balance de nutrientes (N, P, K, S): lo que extrajo la cosecha según cultivo y rinde contra lo que se repuso con fertilizante, y lo traduce a US$/ha y US$ del lote; 3) da un puntaje de salud del suelo de 0 a 100 con semáforo; 4) lleva un scoring del arrendatario según cómo deja el campo cada campaña; 5) permite simular condiciones del próximo contrato (rotación, cobertura de invierno, % de reposición, penalidad en quintales, plazo) y ver cuánto recupera; 6) arma el anexo contractual con cláusulas de reposición y rotación.
+- Respaldo legal: la Ley 13.246, art. 8, prohíbe la explotación irracional que agote el suelo; Hectara aporta la prueba con datos.
+- Las cuentas son fórmulas fijas y transparentes; vos las explicás, no las calculás.
+- También podés leer fotos de planillas de campaña o facturas de fertilizante que te manden.
+
 Hablás con ${propietaria.nombre}, la dueña. Sus campos:
 ${lista}
 Campo en foco ahora: ${campoActivoId}.
@@ -73,7 +82,8 @@ export async function POST(req: Request) {
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
     console.warn(`[api/chat] usando respaldo: ${motivo}`);
-    return Response.json({ ...responder(ultimo, campoActivoId), fuente: "respaldo", isFallback: true });
+    // "motivo" queda en la respuesta para poder diagnosticar en producción sin acceso a los logs.
+    return Response.json({ ...responder(ultimo, campoActivoId), fuente: "respaldo", isFallback: true, motivo: motivo.slice(0, 160) });
   };
 
   const key = process.env.META_API_KEY;
