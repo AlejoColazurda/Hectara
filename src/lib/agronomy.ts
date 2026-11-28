@@ -1,21 +1,55 @@
 // Motor agronómico y financiero determinístico.
 // Regla del proyecto: TODA cuenta de kg y US$ vive acá, nunca en el LLM.
 
-export type Cultivo = "Soja" | "Maíz" | "Trigo" | "Girasol";
+// El cultivo es texto libre: se busca en la tabla y, si no está, se usan coeficientes genéricos.
+export type Cultivo = string;
 export type Nutriente = "N" | "P" | "K" | "S";
 export const NUTRIENTES: Nutriente[] = ["N", "P", "K", "S"];
 
-// Extracción en kg por tonelada de grano (brief del equipo, fuente Redalyc).
-// Son órdenes de magnitud.
-export const EXTRACCION_KG_TN: Record<Cultivo, Record<Nutriente, number>> = {
+// Extracción en kg por tonelada de grano. Soja, maíz, trigo y girasol: brief del equipo
+// (fuente Redalyc). El resto: PROVISORIO, valores de referencia de tablas de extracción
+// para la región pampeana (orden de magnitud), a validar por un agrónomo.
+export const EXTRACCION_KG_TN: Record<string, Record<Nutriente, number>> = {
   Soja: { N: 48.5, P: 5.4, K: 16.8, S: 2.8 },
   Maíz: { N: 13.1, P: 2.6, K: 3.5, S: 1.2 },
   Trigo: { N: 18.1, P: 3.5, K: 3.5, S: 1.5 },
   Girasol: { N: 21.3, P: 6.0, K: 5.0, S: 2.0 },
+  Sorgo: { N: 15.0, P: 3.0, K: 4.0, S: 1.6 },
+  Cebada: { N: 17.0, P: 3.5, K: 5.0, S: 1.6 },
+  Avena: { N: 18.0, P: 3.3, K: 5.0, S: 2.0 },
+  Centeno: { N: 17.0, P: 3.3, K: 5.0, S: 1.8 },
+  Colza: { N: 32.0, P: 7.0, K: 9.0, S: 6.0 },
+  Maní: { N: 40.0, P: 3.5, K: 6.0, S: 2.5 },
+  Arveja: { N: 38.0, P: 4.0, K: 10.0, S: 2.0 },
+  Poroto: { N: 35.0, P: 4.0, K: 12.0, S: 2.0 },
+  Garbanzo: { N: 36.0, P: 4.0, K: 9.0, S: 2.0 },
+  Algodón: { N: 25.0, P: 5.0, K: 10.0, S: 3.0 },
+  Arroz: { N: 15.0, P: 3.0, K: 4.0, S: 1.0 },
 };
 
-// En soja, ~la mitad del N viene de la fijación biológica: no es faltante del suelo.
+// Cultivo sin coeficientes en la tabla: se usa un cereal promedio y se avisa.
+export const EXTRACCION_GENERICA: Record<Nutriente, number> = { N: 17.0, P: 3.3, K: 4.5, S: 1.6 };
+
+// Leguminosas: ~la mitad del N viene de la fijación biológica, no es faltante del suelo.
+export const LEGUMINOSAS = new Set(["Soja", "Maní", "Arveja", "Poroto", "Garbanzo"]);
 export const FRACCION_N_FBN_SOJA = 0.5;
+
+export const CULTIVOS_CONOCIDOS = Object.keys(EXTRACCION_KG_TN);
+const sinTildes = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+const SINONIMOS: Record<string, string> = { maiz: "Maíz", soya: "Soja", "soja 1ra": "Soja", "soja 2da": "Soja", "soja de primera": "Soja", "soja de segunda": "Soja", mani: "Maní", algodon: "Algodón", "trigo candeal": "Trigo", canola: "Colza", frijol: "Poroto" };
+
+// Devuelve el nombre normalizado del cultivo (si está en la tabla) o el texto tal cual.
+export function normalizarCultivo(texto: string): string {
+  const t = sinTildes(texto);
+  if (!t) return "Soja";
+  if (SINONIMOS[t]) return SINONIMOS[t];
+  return CULTIVOS_CONOCIDOS.find((c) => sinTildes(c) === t || t.startsWith(sinTildes(c))) ?? texto.trim().replace(/^./, (c) => c.toUpperCase());
+}
+
+export function coeficientes(cultivo: string): { valores: Record<Nutriente, number>; generico: boolean } {
+  const c = normalizarCultivo(cultivo);
+  return EXTRACCION_KG_TN[c] ? { valores: EXTRACCION_KG_TN[c], generico: false } : { valores: EXTRACCION_GENERICA, generico: true };
+}
 
 // PROVISORIO, a confirmar por el equipo: precio de reposición por kg de nutriente puro.
 // Derivados de precios de fertilizantes: Urea 46% N a US$ 550/t; SPT 20% P a US$ 720/t;
@@ -57,8 +91,8 @@ export interface Balance {
 
 export function calcularBalance(c: Campania, hectareas: number): Balance {
   const lineas = NUTRIENTES.map((n): LineaBalance => {
-    let extraido = EXTRACCION_KG_TN[c.cultivo][n] * c.rindeTnHa;
-    if (n === "N" && c.cultivo === "Soja") extraido *= 1 - FRACCION_N_FBN_SOJA;
+    let extraido = coeficientes(c.cultivo).valores[n] * c.rindeTnHa;
+    if (n === "N" && LEGUMINOSAS.has(normalizarCultivo(c.cultivo))) extraido *= 1 - FRACCION_N_FBN_SOJA;
     const repuesto = c.repuestoKgHa[n] ?? 0;
     const faltante = Math.max(0, extraido - repuesto);
     return {

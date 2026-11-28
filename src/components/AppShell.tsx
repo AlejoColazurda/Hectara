@@ -7,6 +7,7 @@ import { useClerk, useUser } from "@clerk/nextjs";
 import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, sinImagenes, tareasDeEjemplo, type Chat, type Frecuencia, type Guardado, type Tarea } from "@/lib/almacen";
 import Bienvenida from "./Bienvenida";
 import type { RegistroCamara } from "@/data/monitoreo";
+import { geocodificar } from "@/lib/geocodificar";
 import { responder, type Mensaje } from "@/lib/respuestas";
 import ChatView from "./ChatView";
 import type { ImagenAdjunta } from "./Composer";
@@ -20,6 +21,8 @@ import { cx } from "./ui";
 
 type Vista = "chat" | "visualizador";
 const CLAVE_MODO = "hectara:modo";
+// Hora actual para marcar chats nuevos (solo se usa en handlers de eventos).
+const marcaDeTiempo = () => Date.now();
 
 export default function AppShell() {
   const [seccion, setSeccion] = useState<Seccion>("chat");
@@ -152,7 +155,7 @@ export default function AppShell() {
     // Si no hay chat abierto, se crea: dentro del campo abierto o como chat suelto.
     let chat = chatsRef.current.find((c) => c.id === (chatIdForzado ?? chatActivoId));
     if (!chat) {
-      chat = { id: nuevoId("chat"), titulo: texto.length > 70 ? texto.slice(0, 67) + "…" : texto, campoId: campoVista ?? undefined, creado: Date.now(), mensajes: [] };
+      chat = { id: nuevoId("chat"), titulo: texto.length > 70 ? texto.slice(0, 67) + "…" : texto, campoId: campoVista ?? undefined, creado: marcaDeTiempo(), mensajes: [] };
       const nuevo = chat;
       setChats((cs) => [nuevo, ...cs]);
     }
@@ -185,6 +188,8 @@ export default function AppShell() {
     agregarMensaje(chatId, { id: nuevoId(), rol: "asistente", ...r });
     setPensando(false);
     if (r.tarjeta?.tipo === "ficha") setFichaCampo(campoId);
+    // La IA dio de alta un campo: se registra y queda guardado como si se hubiera creado con el formulario.
+    if (r.tarjeta?.tipo === "campo") sumarCreados(r.tarjeta.creados);
   };
 
   const irAlChat = () => {
@@ -218,15 +223,22 @@ export default function AppShell() {
     irAlChat();
   };
 
-  const crearCampo = (f: NuevoCampoInput) => {
-    const nuevos = construirCampo(f);
+  const sumarCreados = (nuevos: CamposCreados) => {
     registrarCreados(nuevos);
     setCreados((c) => ({
-      campos: [...c.campos, ...nuevos.campos],
-      arrendatarios: [...c.arrendatarios, ...nuevos.arrendatarios],
-      contratos: [...c.contratos, ...nuevos.contratos],
+      campos: [...c.campos, ...nuevos.campos.filter((x) => !c.campos.some((y) => y.id === x.id))],
+      arrendatarios: [...c.arrendatarios, ...nuevos.arrendatarios.filter((x) => !c.arrendatarios.some((y) => y.id === x.id))],
+      contratos: [...c.contratos, ...nuevos.contratos.filter((x) => !c.contratos.some((y) => y.id === x.id))],
     }));
+  };
+
+  const crearCampo = async (f: NuevoCampoInput) => {
     setCreandoCampo(false);
+    // Ubicación real desde la localidad, para que el satélite y el clima muestren su zona.
+    // Si se dibujó el lote en el mapa se usa esa ubicación exacta; si no, la de la localidad.
+    const ubicacion = f.coordenadas ? null : await geocodificar(f.localidad);
+    const nuevos = construirCampo({ ...f, localidad: ubicacion?.lugar ?? f.localidad, coordenadas: f.coordenadas ?? (ubicacion ? { lat: ubicacion.lat, lng: ubicacion.lng } : undefined) });
+    sumarCreados(nuevos);
     abrirCampo(nuevos.campos[0].id);
   };
 
@@ -426,6 +438,7 @@ export default function AppShell() {
               registros={registros}
               onAgregarRegistro={(r) => setRegistros((rs) => [...rs, r])}
               onBorrarRegistro={(id) => setRegistros((rs) => rs.filter((x) => x.id !== id))}
+              onNuevoCampo={() => setCreandoCampo(true)}
             />
           )}
         </div>

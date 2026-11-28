@@ -19,9 +19,10 @@ interface Props {
   registros: RegistroCamara[];
   onAgregarRegistro: (r: RegistroCamara) => void;
   onBorrarRegistro: (id: string) => void;
+  onNuevoCampo: () => void;
 }
 
-export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro }: Props) {
+export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro, onNuevoCampo }: Props) {
   const campo = getCampo(campoId);
   const d = useMemo(() => diagnosticar(campo), [campo]);
   const arr = getArrendatario(campo.arrendatarioId);
@@ -43,7 +44,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                 {campo.nombre} <span className="font-normal text-faint">· {campo.hectareas} ha · {campo.localidad}</span>
               </h1>
             </div>
-            <SelectorCampo value={campoId} onChange={onCampo} />
+            <SelectorCampo value={campoId} onChange={onCampo} onNuevo={onNuevoCampo} />
           </div>
 
           {/* Arriba: indicadores y NDVI a la izquierda; monitoreo del lote (satélite y cámaras) a la derecha */}

@@ -1,7 +1,8 @@
 import { MapPin, X } from "lucide-react";
 import { useState } from "react";
 import type { NuevoCampoInput } from "@/data/campos";
-import type { Cultivo } from "@/lib/agronomy";
+import { CULTIVOS_CONOCIDOS, coeficientes } from "@/lib/agronomy";
+import MapaLote, { siluetaDe } from "./MapaLote";
 import { cx } from "./ui";
 
 interface Props {
@@ -9,7 +10,6 @@ interface Props {
   onCerrar: () => void;
 }
 
-const CULTIVOS: Cultivo[] = ["Soja", "Maíz", "Trigo", "Girasol"];
 
 export default function NuevoCampo({ onCrear, onCerrar }: Props) {
   const [f, setF] = useState<NuevoCampoInput>({
@@ -26,7 +26,8 @@ export default function NuevoCampo({ onCrear, onCerrar }: Props) {
     precioQqHa: 12,
   });
   const set = <K extends keyof NuevoCampoInput>(k: K, v: NuevoCampoInput[K]) => setF((x) => ({ ...x, [k]: v }));
-  const valido = f.nombre.trim().length > 1 && f.hectareas > 0 && f.rindeTnHa > 0;
+  const valido = f.nombre.trim().length > 1 && f.hectareas > 0 && f.rindeTnHa > 0 && f.cultivo.trim().length > 1;
+  const generico = f.cultivo.trim().length > 1 && coeficientes(f.cultivo).generico;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -61,7 +62,17 @@ export default function NuevoCampo({ onCrear, onCerrar }: Props) {
             <Campo label="Localidad" full>
               <input value={f.localidad} onChange={(e) => set("localidad", e.target.value)} placeholder="Ej.: Arteaga, Santa Fe" className={INPUT} />
             </Campo>
-            <Campo label="Superficie (ha)">
+            <MapaLote
+              localidad={f.localidad}
+              onCambio={(lote) =>
+                setF((x) =>
+                  lote
+                    ? { ...x, hectareas: lote.hectareas || x.hectareas, coordenadas: lote.centro, poligono: siluetaDe(lote.puntos) }
+                    : { ...x, coordenadas: undefined, poligono: undefined },
+                )
+              }
+            />
+            <Campo label={f.poligono ? "Superficie (ha) · medida en el mapa" : "Superficie (ha)"}>
               <input type="number" min={1} value={f.hectareas} onChange={(e) => set("hectareas", Number(e.target.value))} className={INPUT} />
             </Campo>
             <Campo label="Arroyo o curso de agua cerca">
@@ -75,11 +86,13 @@ export default function NuevoCampo({ onCrear, onCerrar }: Props) {
 
           <Grupo titulo="Última campaña">
             <Campo label="Cultivo">
-              <select value={f.cultivo} onChange={(e) => set("cultivo", e.target.value as Cultivo)} className={INPUT}>
-                {CULTIVOS.map((c) => (
-                  <option key={c}>{c}</option>
+              <input list="cultivos-sugeridos" value={f.cultivo} onChange={(e) => set("cultivo", e.target.value)} placeholder="Escribí el cultivo" className={INPUT} />
+              <datalist id="cultivos-sugeridos">
+                {CULTIVOS_CONOCIDOS.map((c) => (
+                  <option key={c} value={c} />
                 ))}
-              </select>
+              </datalist>
+              {generico && <span className="mt-1 block text-[11px] text-amber">Sin coeficientes propios: se usan valores genéricos de cereal.</span>}
             </Campo>
             <Campo label="Rinde (t/ha)">
               <input type="number" min={0.1} step={0.1} value={f.rindeTnHa} onChange={(e) => set("rindeTnHa", Number(e.target.value))} className={INPUT} />

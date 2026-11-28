@@ -1,5 +1,5 @@
 // Datos de ejemplo para la demo (todo ficticio). Sin base de datos: estático en memoria.
-import type { Campania, FactoresSuelo } from "@/lib/agronomy";
+import { coeficientes, normalizarCultivo, type Campania, type FactoresSuelo } from "@/lib/agronomy";
 
 export interface PuntoNdvi {
   mes: string;
@@ -254,6 +254,8 @@ export interface NuevoCampoInput {
   coberturaInvierno: boolean;
   arrendatario: string;
   precioQqHa: number;
+  coordenadas?: { lat: number; lng: number }; // si no se conocen, se usa la zona núcleo
+  poligono?: string; // silueta 0-100 dibujada en el mapa
 }
 
 const POLIGONOS = ["16,14 82,10 88,70 46,84 10,62", "14,12 86,16 84,82 18,86", "22,16 74,10 90,46 76,84 26,86 10,48", "12,22 60,10 90,30 84,80 20,78"];
@@ -273,8 +275,8 @@ export function construirCampo(f: NuevoCampoInput): CamposCreados {
   const sufijo = Math.random().toString(36).slice(2, 6);
   const id = `${slug(f.nombre)}-${sufijo}`;
   const arrId = `${slug(f.arrendatario)}-${sufijo}`;
-  const cultivo = f.cultivo;
-  const coef = { Soja: { P: 5.4, S: 2.8 }, Maíz: { P: 2.6, S: 1.2 }, Trigo: { P: 3.5, S: 1.5 }, Girasol: { P: 6.0, S: 2.0 } }[cultivo];
+  const cultivo = normalizarCultivo(f.cultivo);
+  const coef = coeficientes(cultivo).valores;
   const pct = Math.min(100, Math.max(0, f.reposicionPct)) / 100;
   const patron = f.rotaGraminea && f.coberturaInvierno ? "rotacion" : f.rotaGraminea || f.coberturaInvierno ? "mixto" : "monocultivo";
   const campo: Campo = {
@@ -283,7 +285,7 @@ export function construirCampo(f: NuevoCampoInput): CamposCreados {
     localidad: f.localidad.trim() || "Sin localidad",
     partidaInmobiliaria: "A completar",
     hectareas: f.hectareas,
-    coordenadas: { lat: -33, lng: -61 },
+    coordenadas: f.coordenadas ?? { lat: -33.1, lng: -61.3 },
     riesgoArroyo: f.riesgoArroyo,
     arrendatarioId: arrId,
     campaniaActual: "2024/25",
@@ -300,7 +302,7 @@ export function construirCampo(f: NuevoCampoInput): CamposCreados {
     },
     rotacion: patron === "rotacion" ? "Rotación con gramíneas" : patron === "mixto" ? "Rotación parcial" : `${cultivo} sobre ${cultivo.toLowerCase()}`,
     ndviHistory: PATRONES_NDVI[patron],
-    poligono: POLIGONOS[Math.floor(Math.random() * POLIGONOS.length)],
+    poligono: f.poligono ?? POLIGONOS[Math.floor(Math.random() * POLIGONOS.length)],
     arroyo: f.riesgoArroyo === "Bajo" ? undefined : "M0,88 C22,78 38,94 58,84 S86,72 100,80",
   };
   const arrendatario: Arrendatario = {

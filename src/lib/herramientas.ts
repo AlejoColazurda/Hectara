@@ -1,8 +1,10 @@
 // Herramientas que el LLM puede pedir. Ejecutan el motor determinístico:
 // el modelo redacta, pero nunca calcula.
-import { simularContrato, type VariablesContrato } from "@/lib/agronomy";
+import { coeficientes, normalizarCultivo, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
+import { construirCampo } from "@/data/campos";
 import { clima, mercado } from "@/lib/fuentes";
+import { geocodificar } from "@/lib/geocodificar";
 import { VARIABLES_RECOMENDADAS, type Catalogo, type Tarjeta } from "@/lib/respuestas";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -79,6 +81,31 @@ export function construirTools(CAMPO_IDS: string[]) {
   {
     type: "function",
     function: {
+      name: "crear_campo",
+      description:
+        "Da de alta un campo nuevo de la dueña y lo calcula con el motor (diagnóstico, US$, puntaje). Llamala SOLO cuando ya tengas, preguntándole paso a paso: nombre, localidad, hectáreas, si hay arroyo cerca, cultivo y rinde de la última campaña, % repuesto de fósforo y azufre, si rotó con maíz/trigo, si hizo cobertura de invierno, arrendatario y precio en quintales.",
+      parameters: {
+        type: "object",
+        properties: {
+          nombre: { type: "string", description: "Nombre del campo o lote" },
+          localidad: { type: "string", description: "Localidad y provincia, ej. 'Arteaga, Santa Fe'" },
+          hectareas: { type: "number" },
+          riesgo_arroyo: { type: "string", enum: ["Bajo", "Medio", "Alto"], description: "Bajo = sin arroyo cerca; Medio = a cientos de metros; Alto = pegado al lote" },
+          cultivo: { type: "string", description: "Cultivo de la última campaña tal como lo dice la dueña (soja, maíz, trigo, girasol, sorgo, cebada, maní, colza, arveja, etc.)" },
+          rinde_t_ha: { type: "number", description: "Rinde en toneladas por hectárea (38 qq/ha = 3,8 t/ha)" },
+          reposicion_pct: { type: "number", description: "% del fósforo y azufre extraídos que repuso el arrendatario (0-100)" },
+          rota_graminea: { type: "boolean" },
+          cobertura_invierno: { type: "boolean" },
+          arrendatario: { type: "string" },
+          precio_qq_ha: { type: "number", description: "Precio del alquiler en quintales de soja por hectárea" },
+        },
+        required: ["nombre", "localidad", "hectareas", "cultivo", "rinde_t_ha"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "exportar_excel",
       description:
         "Prepara un archivo de Excel (.xlsx) con datos del campo y lo deja adjunto en el chat para que la dueña lo descargue cuando quiera. Usala cuando pidan un archivo, CSV, Excel, planilla o exportar/descargar datos. Si piden la simulación, pasá también las condiciones.",
@@ -119,6 +146,51 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
   const d = diagnosticar(campo);
 
   switch (nombre) {
+    case "crear_campo": {
+      const texto = (v: unknown, def: string) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 60) : def);
+      const cultivo = normalizarCultivo(texto(args.cultivo, "Soja"));
+      const riesgo = (["Bajo", "Medio", "Alto"] as const).find((r) => r === args.riesgo_arroyo) ?? "Bajo";
+      const localidad = texto(args.localidad, "Sin localidad");
+      const ubicacion = await geocodificar(localidad);
+      const nuevos = construirCampo({
+        nombre: texto(args.nombre, "Campo nuevo"),
+        localidad: ubicacion?.lugar ?? localidad,
+        hectareas: Math.round(num(args.hectareas, 100, 1, 100_000)),
+        riesgoArroyo: riesgo,
+        cultivo,
+        rindeTnHa: num(args.rinde_t_ha, 3, 0.1, 20),
+        reposicionPct: num(args.reposicion_pct, 30, 0, 100),
+        rotaGraminea: bool(args.rota_graminea, false),
+        coberturaInvierno: bool(args.cobertura_invierno, false),
+        arrendatario: texto(args.arrendatario, "Arrendatario sin nombre"),
+        precioQqHa: num(args.precio_qq_ha, 12, 0, 60),
+        coordenadas: ubicacion ? { lat: ubicacion.lat, lng: ubicacion.lng } : undefined,
+      });
+      // Se suma al catálogo de esta consulta para poder diagnosticarlo enseguida.
+      cat.campos.push(...nuevos.campos);
+      cat.arrendatarios.push(...nuevos.arrendatarios);
+      cat.contratos.push(...nuevos.contratos);
+      const c = nuevos.campos[0];
+      const dn = diagnosticar(c);
+      return {
+        tarjeta: { tipo: "campo", campoId: c.id, creados: nuevos },
+        datos: {
+          creado: true,
+          campo_id: c.id,
+          campo: c.nombre,
+          localidad: c.localidad,
+          ubicacion_encontrada: !!ubicacion,
+          cultivo,
+          coeficientes_genericos: coeficientes(cultivo).generico,
+          hectareas: c.hectareas,
+          puntaje_suelo: dn.puntaje,
+          semaforo: dn.semaforo,
+          usd_ha_a_reponer: r1(dn.balance.usdHa),
+          usd_total_lote: Math.round(dn.balance.usdTotal),
+          nota: "El campo ya quedó creado y guardado; abajo aparece una tarjeta para abrirlo. Contale el diagnóstico en 2 oraciones.",
+        },
+      };
+    }
     case "consultar_clima": {
       const c = await clima(campo.coordenadas.lat, campo.coordenadas.lng);
       if (!c) return { datos: { error: "Open-Meteo no respondió; decí que no pudiste consultar el clima ahora." } };

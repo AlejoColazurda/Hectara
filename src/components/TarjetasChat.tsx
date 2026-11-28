@@ -10,6 +10,7 @@ import { Badge, LoteSilueta, SEMAFORO_STYLE, ScoreRing, cx } from "./ui";
 interface Acciones {
   onVerTablero: (campoId: string) => void;
   onVerFicha: (campoId: string) => void;
+  onAbrirCampo?: (campoId: string) => void;
 }
 
 export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & Acciones) {
@@ -26,6 +27,8 @@ export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & 
       return <TarjetaMercado campoId={tarjeta.campoId} />;
     case "alquiler":
       return <TarjetaAlquiler campoId={tarjeta.campoId} />;
+    case "campo":
+      return <CampoCreado campoId={tarjeta.campoId} {...acc} />;
     case "excel":
       return <ArchivoExcel campoId={tarjeta.campoId} incluir={tarjeta.incluir} variables={tarjeta.variables} />;
     case "ficha":
@@ -163,5 +166,44 @@ function FichaMini({ campoId, onVerFicha }: { campoId: string } & Acciones) {
       </div>
       <ArrowRight size={16} className="text-faint" />
     </button>
+  );
+}
+
+// El campo que acaba de dar de alta la IA: resumen del diagnóstico y acceso directo.
+function CampoCreado({ campoId, onAbrirCampo, onVerTablero }: { campoId: string } & Acciones) {
+  const campo = getCampo(campoId);
+  const d = diagnosticar(campo);
+  const s = SEMAFORO_STYLE[d.semaforo];
+  return (
+    <div className="overflow-hidden rounded-2xl border border-green/40 bg-surface">
+      <div className="flex items-center gap-3 bg-green-soft/60 px-4 py-2.5 text-[13px] font-medium text-green">
+        <MapPin size={15} /> Campo creado y guardado en tu cuenta
+      </div>
+      <div className="flex items-center gap-4 p-4">
+        <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-line">
+          <LoteSilueta campo={campo} className="h-full w-full" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{campo.nombre}</p>
+          <p className="text-xs text-faint">
+            {campo.localidad} · {campo.hectareas} ha · {campo.campania.cultivo}
+          </p>
+        </div>
+        <ScoreRing score={d.puntaje} estado={d.semaforo} size={58} />
+      </div>
+      <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
+        <Kpi label="Salud del suelo" value={s.label} tone={s.text} />
+        <Kpi label="A reponer" value={`${fmtUsd(d.balance.usdHa, 1)}/ha`} />
+        <Kpi label="Pérdida del lote" value={fmtUsd(d.balance.usdTotal)} tone="text-red" />
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-line border-t border-line text-[13px] font-medium">
+        <button onClick={() => onAbrirCampo?.(campoId)} className="px-4 py-2.5 text-left text-brand hover:bg-brand-soft">
+          Abrir el campo
+        </button>
+        <button onClick={() => onVerTablero(campoId)} className="flex items-center gap-1.5 px-4 py-2.5 text-left text-muted hover:bg-subtle">
+          <LayoutDashboard size={14} /> Ver en el visualizador
+        </button>
+      </div>
+    </div>
   );
 }

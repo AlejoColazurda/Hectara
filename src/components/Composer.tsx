@@ -13,6 +13,7 @@ interface Props {
   onEnviar: (texto: string, imagen?: ImagenAdjunta) => void;
   campoActivo: string;
   onCampo: (id: string) => void;
+  onNuevoCampo?: () => void;
   className?: string;
   compact?: boolean;
   autoFocus?: boolean;
@@ -58,7 +59,7 @@ async function reducirImagen(file: File): Promise<string> {
   }
 }
 
-export default function Composer({ onEnviar, campoActivo, onCampo, className, compact, autoFocus }: Props) {
+export default function Composer({ onEnviar, campoActivo, onCampo, onNuevoCampo, className, compact, autoFocus }: Props) {
   const [texto, setTexto] = useState("");
   const [imagen, setImagen] = useState<ImagenAdjunta>();
   const [escuchando, setEscuchando] = useState(false);
@@ -158,7 +159,7 @@ export default function Composer({ onEnviar, campoActivo, onCampo, className, co
         </button>
         <div className="flex-1" />
 
-        <SelectorCampo value={campoActivo} onChange={onCampo} variante="pill" abreHacia="arriba" />
+        <SelectorCampo value={campoActivo} onChange={onCampo} variante="pill" abreHacia="arriba" onNuevo={onNuevoCampo} />
 
         {vozDisponible && (
           <button

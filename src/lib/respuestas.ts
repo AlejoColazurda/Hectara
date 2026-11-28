@@ -1,6 +1,6 @@
 // Respuestas del chat sin LLM: también funcionan como respaldo si falla la API.
 // Todos los números salen del motor determinístico.
-import { arrendatarios, campos, contratos, type Arrendatario, type Campo, type Contrato } from "@/data/campos";
+import { arrendatarios, campos, contratos, type Arrendatario, type Campo, type CamposCreados, type Contrato } from "@/data/campos";
 import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 
@@ -24,7 +24,8 @@ export type Tarjeta =
   | { tipo: "clima"; campoId: string }
   | { tipo: "mercado"; campoId: string }
   | { tipo: "alquiler"; campoId: string }
-  | { tipo: "excel"; campoId: string; incluir: ContenidoExcel[]; variables?: VariablesContrato };
+  | { tipo: "excel"; campoId: string; incluir: ContenidoExcel[]; variables?: VariablesContrato }
+  | { tipo: "campo"; campoId: string; creados: CamposCreados };
 
 export type ContenidoExcel = "balance" | "simulacion" | "ndvi";
 
@@ -83,6 +84,8 @@ export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string, c
       return [`¿Cuánto es mi alquiler de ${campo.nombre} en dólares?`, "¿Qué penalidad en quintales conviene?"];
     case "alquiler":
       return ["¿Qué pasa si exijo reponer el 80%?", "Armá el anexo para el próximo contrato"];
+    case "campo":
+      return [`¿Cuánto pierdo en ${campo.nombre} contra lo que cobro de alquiler?`, `¿Qué pasa si exijo reponer el 80% en ${campo.nombre}?`];
     case "excel":
       return ["Armá el anexo para el próximo contrato", "Mostrame el tablero"];
     default:
@@ -96,6 +99,13 @@ export function responder(texto: string, campoActivoId: string, cat: Catalogo = 
   const campo = buscarCampo(cat, campoId);
   const d = diagnosticar(campo);
   const arr = buscarArr(cat, campo.arrendatarioId);
+
+  if (/campo nuevo|nuevo campo|dar de alta|agregar un campo|cargar un campo|sumar un campo/.test(t)) {
+    return {
+      texto: "Para dar de alta un campo nuevo tocá el **+** al lado de **Campos** en el menú: te pide nombre, localidad, hectáreas, la última campaña y el arrendatario, y lo calcula al instante.",
+      sugerencias: ["¿Cuánto perdió El Ombú esta campaña?"],
+    };
+  }
 
   if (/csv|scv|excel|planilla de datos|exporta|descarg|archivo/.test(t)) {
     return {

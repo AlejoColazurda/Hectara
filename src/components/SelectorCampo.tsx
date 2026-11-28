@@ -1,4 +1,4 @@
-import { Check, ChevronDown, MapPin, Search } from "lucide-react";
+import { Check, ChevronDown, MapPin, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { campos, getArrendatario } from "@/data/campos";
 import { diagnosticar } from "@/lib/diagnostico";
@@ -9,13 +9,14 @@ interface Props {
   onChange: (id: string) => void;
   variante?: "pill" | "boton"; // pill: dentro de la caja del chat · boton: encabezado del visualizador
   abreHacia?: "arriba" | "abajo";
+  onNuevo?: () => void; // "Agregar campo nuevo" al final de la lista
 }
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const PUNTO: Record<string, string> = { ROJO: "bg-red", AMARILLO: "bg-amber", VERDE: "bg-green" };
 
 // Desplegable con búsqueda: pensado para dueños con decenas de campos.
-export default function SelectorCampo({ value, onChange, variante = "boton", abreHacia = "abajo" }: Props) {
+export default function SelectorCampo({ value, onChange, variante = "boton", abreHacia = "abajo", onNuevo }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [q, setQ] = useState("");
   const [activo, setActivo] = useState(0);
@@ -124,6 +125,17 @@ export default function SelectorCampo({ value, onChange, variante = "boton", abr
               </li>
             ))}
           </ul>
+          {onNuevo && (
+            <button
+              onClick={() => {
+                setAbierto(false);
+                onNuevo();
+              }}
+              className="flex w-full items-center gap-2 border-t border-line px-3 py-2.5 text-left text-[13.5px] font-medium text-brand hover:bg-brand-soft"
+            >
+              <Plus size={15} /> Agregar campo nuevo
+            </button>
+          )}
           <p className="border-t border-line bg-subtle px-3 py-1.5 text-[11px] text-faint">
             {opciones.length} de {campos.length} campos · ↑↓ para moverte, Enter para elegir
           </p>
