@@ -2,6 +2,7 @@
 // el modelo redacta, pero nunca calcula.
 import { simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
+import { clima, mercado } from "@/lib/fuentes";
 import { VARIABLES_RECOMENDADAS, type Catalogo, type Tarjeta } from "@/lib/respuestas";
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -51,6 +52,30 @@ export function construirTools(CAMPO_IDS: string[]) {
       parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "consultar_clima",
+      description: "Clima real del campo (Open-Meteo): pronóstico de 7 días (lluvia y temperatura), lluvia de los últimos 12 meses y días de lluvia fuerte. Útil para riesgo hídrico, erosión cerca del arroyo o planificar siembra/cobertura.",
+      parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "cotizaciones_mercado",
+      description: "Precios reales de hoy: pizarra de la Bolsa de Comercio de Rosario ($/t de soja, maíz, trigo) con variación semanal, dólar oficial del BCRA y cuánto vale un quintal de soja en US$.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "comparar_con_alquiler",
+      description: "Compara la pérdida de suelo del campo con lo que cobra la dueña de alquiler, usando el precio en quintales del contrato y la pizarra de soja de hoy. Devuelve el alquiler en US$/ha y qué % del alquiler se come la pérdida de suelo.",
+      parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
+    },
+  },
   ];
 }
 
@@ -63,12 +88,54 @@ type Args = Record<string, unknown>;
 const num = (v: unknown, def: number, min: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
 
-export function ejecutarHerramienta(nombre: string, args: Args, cat: Catalogo, campoDefault: string): ResultadoHerramienta {
+export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catalogo, campoDefault: string): Promise<ResultadoHerramienta> {
   const campo = cat.campos.find((c) => c.id === args.campo_id) ?? cat.campos.find((c) => c.id === campoDefault) ?? cat.campos[0];
   const campoId = campo.id;
   const d = diagnosticar(campo);
 
   switch (nombre) {
+    case "consultar_clima": {
+      const c = await clima(campo.coordenadas.lat, campo.coordenadas.lng);
+      if (!c) return { datos: { error: "Open-Meteo no respondió; decí que no pudiste consultar el clima ahora." } };
+      return {
+        tarjeta: { tipo: "clima", campoId },
+        datos: { campo: campo.nombre, riesgo_arroyo: campo.riesgoArroyo, ...c, lluviaPorMes: undefined },
+      };
+    }
+    case "cotizaciones_mercado": {
+      const m = await mercado();
+      return {
+        tarjeta: { tipo: "mercado", campoId },
+        datos: {
+          dolar_oficial_bcra: m.dolar,
+          pizarra_rosario_pesos_por_tn: m.pizarra?.pesosPorTn,
+          variacion_semanal_pct: m.pizarra?.variacionSemanalPct,
+          fecha_pizarra: m.pizarra?.fecha,
+          usd_por_tn_soja: m.usdPorTnSoja,
+          usd_por_quintal_soja: m.usdPorQqSoja,
+          nota: m.pizarra ? undefined : "La pizarra de Rosario no respondió.",
+        },
+      };
+    }
+    case "comparar_con_alquiler": {
+      const m = await mercado();
+      const contrato = cat.contratos.find((x) => x.campoId === campoId);
+      if (!m.usdPorQqSoja || !contrato) return { datos: { error: "No hay pizarra o contrato para comparar." } };
+      const alquilerUsdHa = contrato.precioQqHa * m.usdPorQqSoja;
+      return {
+        tarjeta: { tipo: "alquiler", campoId },
+        datos: {
+          campo: campo.nombre,
+          precio_contrato_qq_ha: contrato.precioQqHa,
+          usd_por_quintal_soja_hoy: m.usdPorQqSoja,
+          alquiler_usd_ha: r1(alquilerUsdHa),
+          alquiler_usd_total: Math.round(alquilerUsdHa * campo.hectareas),
+          perdida_suelo_usd_ha: r1(d.balance.usdHa),
+          perdida_como_pct_del_alquiler: Math.round((d.balance.usdHa / alquilerUsdHa) * 100),
+          fuente_precios: "Pizarra BCR + dólar oficial BCRA de hoy",
+        },
+      };
+    }
     case "diagnosticar_campo":
       return {
         tarjeta: { tipo: "diagnostico", campoId },

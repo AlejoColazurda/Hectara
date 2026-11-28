@@ -20,7 +20,10 @@ export type Tarjeta =
   | { tipo: "diagnostico"; campoId: string }
   | { tipo: "simulacion"; campoId: string; variables: VariablesContrato }
   | { tipo: "anexo"; campoId: string }
-  | { tipo: "ficha"; campoId: string };
+  | { tipo: "ficha"; campoId: string }
+  | { tipo: "clima"; campoId: string }
+  | { tipo: "mercado"; campoId: string }
+  | { tipo: "alquiler"; campoId: string };
 
 export interface Mensaje {
   id: string;
@@ -70,7 +73,13 @@ export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string, c
     case "ficha":
       return ["¿Le renuevo el contrato?", "¿Qué condiciones le pongo?"];
     case "diagnostico":
-      return ["¿Qué pasa si exijo reponer el 80%?", `Ver la ficha de ${arr.nombre}`, "Armá el anexo para el próximo contrato"];
+      return ["¿Qué pasa si exijo reponer el 80%?", "¿Cuánto es eso contra lo que cobro de alquiler?", "Armá el anexo para el próximo contrato"];
+    case "clima":
+      return [`¿Conviene exigir cobertura de invierno en ${campo.nombre}?`, "¿Cómo está la soja hoy en Rosario?"];
+    case "mercado":
+      return [`¿Cuánto es mi alquiler de ${campo.nombre} en dólares?`, "¿Qué penalidad en quintales conviene?"];
+    case "alquiler":
+      return ["¿Qué pasa si exijo reponer el 80%?", "Armá el anexo para el próximo contrato"];
     default:
       return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis campos"];
   }

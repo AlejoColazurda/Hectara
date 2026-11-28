@@ -5,6 +5,7 @@ import { getArrendatario, getCampo } from "@/data/campos";
 import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { UMBRAL_COBERTURA, diagnosticar } from "@/lib/diagnostico";
 import { VARIABLES_BASE } from "@/lib/respuestas";
+import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
 import SelectorCampo from "./SelectorCampo";
 import { Badge, Card, SEMAFORO_STYLE, ScoreRing, SemaforoLuces, cx } from "./ui";
 
@@ -54,6 +55,13 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
             <Kpi icon={<Percent size={17} />} tone="red" label="Reposición" value={`${Math.round(d.balance.reposicionPct)}%`} sub="de P y S extraídos" />
             <Kpi icon={<TrendingDown size={17} />} tone="amber" label="Pérdida patrimonial" value={`${fmtUsd(d.balance.usdHa, 1)}`} sub="por hectárea y campaña" />
             <Kpi icon={<Landmark size={17} />} highlight label="Impacto en el lote" value={fmtUsd(d.balance.usdTotal)} sub={`${fmtUsd(d.balance.usdHa, 1)} × ${campo.hectareas} ha`} />
+          </div>
+
+          {/* Datos reales de hoy: alquiler vs. pérdida, mercado y clima del lote */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <TarjetaAlquiler campoId={campoId} />
+            <TarjetaMercado campoId={campoId} />
+            <TarjetaClima campoId={campoId} />
           </div>
 
           {/* Fila 2: NDVI + balance */}

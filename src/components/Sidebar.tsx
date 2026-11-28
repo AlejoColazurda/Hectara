@@ -1,10 +1,10 @@
-import { ChevronDown, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
+import { CalendarClock, ChevronDown, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
 import { useState } from "react";
 import { campos, propietaria } from "@/data/campos";
 import type { Chat } from "@/lib/almacen";
 import { cx } from "./ui";
 
-export type Seccion = "chat" | "contratos" | "scoring";
+export type Seccion = "chat" | "contratos" | "scoring" | "tareas";
 
 interface Props {
   seccion: Seccion;
@@ -60,6 +60,9 @@ function RailColapsado({ seccion, onSeccion, onNuevoChat, onToggle, onCrearCampo
       <IconBtn label="Scoring" onClick={() => onSeccion("scoring")} active={seccion === "scoring"}>
         <Gauge size={18} />
       </IconBtn>
+      <IconBtn label="Tareas" onClick={() => onSeccion("tareas")} active={seccion === "tareas"}>
+        <CalendarClock size={18} />
+      </IconBtn>
     </aside>
   );
 }
@@ -107,6 +110,9 @@ function PanelCompleto({
         </NavItem>
         <NavItem icon={<Gauge size={17} />} active={seccion === "scoring"} onClick={() => onSeccion("scoring")}>
           Scoring
+        </NavItem>
+        <NavItem icon={<CalendarClock size={17} />} active={seccion === "tareas"} onClick={() => onSeccion("tareas")}>
+          Tareas
         </NavItem>
       </nav>
 

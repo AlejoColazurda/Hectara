@@ -3,7 +3,7 @@
 import { Menu, MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
-import { VACIO, cargar, chatsDeEjemplo, guardar, type Chat } from "@/lib/almacen";
+import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, tareasDeEjemplo, type Chat, type Frecuencia, type Tarea } from "@/lib/almacen";
 import { responder, type Mensaje } from "@/lib/respuestas";
 import ChatView from "./ChatView";
 import type { ImagenAdjunta } from "./Composer";
@@ -11,6 +11,7 @@ import FichaArrendatario from "./FichaArrendatario";
 import NuevoCampo from "./NuevoCampo";
 import { ContratosView, ScoringView } from "./Secciones";
 import Sidebar, { type Seccion } from "./Sidebar";
+import Tareas from "./Tareas";
 import Visualizador from "./Visualizador";
 import { cx } from "./ui";
 
@@ -27,6 +28,8 @@ export default function AppShell() {
   const [creados, setCreados] = useState<CamposCreados>(VACIO);
   const [cargado, setCargado] = useState(false);
   const [ahora, setAhora] = useState<number | null>(null);
+  const [tareas, setTareas] = useState<Tarea[]>([]);
+  const [ejecutando, setEjecutando] = useState<string | null>(null);
   const [creandoCampo, setCreandoCampo] = useState(false);
   const [pensando, setPensando] = useState(false);
   const [campoActivo, setCampoActivo] = useState("el-ombu");
@@ -48,16 +51,18 @@ export default function AppShell() {
       /* eslint-disable react-hooks/set-state-in-effect -- se lee localStorage después de montar para no desincronizar el HTML del servidor */
       setCreados(g.creados);
       setChats(g.chats);
+      setTareas(g.tareas ?? tareasDeEjemplo(Date.now()));
     } else {
       setChats(chatsDeEjemplo(Date.now()));
+      setTareas(tareasDeEjemplo(Date.now()));
     }
     setCargado(true);
     setAhora(Date.now());
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
   useEffect(() => {
-    if (cargado) guardar({ chats, creados });
-  }, [chats, creados, cargado]);
+    if (cargado) guardar({ chats, creados, tareas });
+  }, [chats, creados, tareas, cargado]);
 
   const mensajes = chats.find((c) => c.id === chatActivoId)?.mensajes ?? [];
 
@@ -150,6 +155,81 @@ export default function AppShell() {
     abrirCampo(nuevos.campos[0].id);
   };
 
+  // ---------- Tareas programadas ----------
+  const tareasRef = useRef<Tarea[]>([]);
+  const creadosRef = useRef(creados);
+  const ocupadoRef = useRef(false);
+  useEffect(() => {
+    tareasRef.current = tareas;
+    creadosRef.current = creados;
+  }, [tareas, creados]);
+
+  const ejecutarTarea = async (id: string, tareaNueva?: Tarea) => {
+    const t = tareaNueva ?? tareasRef.current.find((x) => x.id === id);
+    if (!t || ocupadoRef.current) return;
+    ocupadoRef.current = true;
+    setEjecutando(id);
+    const campoId = t.campoId ?? "el-ombu";
+    const alcance = t.campoId ? `sobre ${getCampo(t.campoId).nombre}` : "sobre todos mis campos";
+    const prompt =
+      `Tarea programada ${alcance}: ${t.descripcion}\n` +
+      `Ejecutala ahora con los datos de hoy (usá las herramientas que hagan falta) y respondé el resultado en 2 o 3 oraciones. Si hay algo para alertar, empezá con "Alerta:".`;
+    let r: Omit<Mensaje, "id" | "rol">;
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ campoActivoId: campoId, creados: creadosRef.current, mensajes: [{ rol: "usuario", texto: prompt }] }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      r = await res.json();
+    } catch {
+      r = { ...responder(t.descripcion, campoId), fuente: "respaldo" };
+    }
+    const fin = Date.now();
+    const ms = FRECUENCIAS[t.frecuencia].ms;
+    setTareas((ts) =>
+      ts.map((x) =>
+        x.id === id
+          ? {
+              ...x,
+              proxima: ms ? fin + ms : null,
+              activa: ms ? x.activa : false,
+              ejecuciones: [{ fecha: fin, texto: r.texto, tarjeta: r.tarjeta, fuente: r.fuente }, ...x.ejecuciones].slice(0, 10),
+            }
+          : x,
+      ),
+    );
+    setAhora(fin);
+    ocupadoRef.current = false;
+    setEjecutando(null);
+  };
+
+  // Reloj: cada 20 s corre la primera tarea activa vencida (mientras la app está abierta).
+  const ejecutarRef = useRef(ejecutarTarea);
+  useEffect(() => {
+    ejecutarRef.current = ejecutarTarea;
+  });
+  useEffect(() => {
+    if (!cargado) return;
+    const iv = setInterval(() => {
+      const ahoraMs = Date.now();
+      setAhora(ahoraMs);
+      const vencida = tareasRef.current.find((t) => t.activa && t.proxima !== null && t.proxima <= ahoraMs);
+      if (vencida) ejecutarRef.current(vencida.id);
+    }, 20_000);
+    return () => clearInterval(iv);
+  }, [cargado]);
+
+  const crearTarea = (f: { descripcion: string; frecuencia: Frecuencia; campoId?: string }) => {
+    const t: Tarea = { id: nuevoId("tarea"), ...f, activa: true, proxima: null, ejecuciones: [] };
+    setTareas((ts) => [t, ...ts]);
+    ejecutarTarea(t.id, t);
+  };
+
+  const alternarTarea = (id: string) =>
+    setTareas((ts) => ts.map((x) => (x.id === id ? { ...x, activa: !x.activa, proxima: !x.activa ? Date.now() + (FRECUENCIAS[x.frecuencia].ms ?? 0) : x.proxima } : x)));
+
   const verTablero = (campoId: string) => {
     setCampoActivo(campoId);
     setSeccion("chat");
@@ -204,7 +284,7 @@ export default function AppShell() {
               ))}
             </div>
           ) : (
-            <span className="text-sm font-medium text-muted">{seccion === "contratos" ? "Contratos" : "Scoring"}</span>
+            <span className="text-sm font-medium text-muted">{seccion === "contratos" ? "Contratos" : seccion === "scoring" ? "Scoring" : "Tareas"}</span>
           )}
           <button onClick={nuevoChat} aria-label="Nuevo chat" className="absolute right-3 inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-[13px] text-ink/85 hover:border-line-strong sm:right-4 sm:px-3">
             <MessageSquarePlus size={15} /> <span className="hidden sm:inline">Nuevo</span>
@@ -214,6 +294,19 @@ export default function AppShell() {
         <div className="min-h-0 flex-1">
           {seccion === "contratos" && <ContratosView onVerFicha={setFichaCampo} onPreguntar={enviar} />}
           {seccion === "scoring" && <ScoringView onVerFicha={setFichaCampo} />}
+          {seccion === "tareas" && (
+            <Tareas
+              tareas={tareas}
+              ejecutando={ejecutando}
+              ahora={ahora}
+              onCrear={crearTarea}
+              onEjecutar={(id) => ejecutarTarea(id)}
+              onAlternar={alternarTarea}
+              onBorrar={(id) => setTareas((ts) => ts.filter((x) => x.id !== id))}
+              onVerTablero={verTablero}
+              onVerFicha={setFichaCampo}
+            />
+          )}
           {seccion === "chat" && vista === "chat" && (
             <ChatView
               mensajes={mensajes}

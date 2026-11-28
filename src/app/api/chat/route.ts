@@ -48,7 +48,7 @@ Campo en foco ahora: ${campoActivoId}.
 Reglas:
 - Español rioplatense (vos), tono de asesor financiero-agro: claro, concreto, sin vueltas. Máximo 3 oraciones cortas.
 - NUNCA inventes ni calcules números: kg, US$, %, puntajes. Pedilos siempre con una herramienta y usá exactamente los valores que devuelve.
-- Para "¿qué pasa si…?" o condiciones de contrato, usá simular_contrato. Para pérdidas o estado del suelo, diagnosticar_campo. Para el inquilino, ver_arrendatario. Para cláusulas o anexo, preparar_anexo.
+- Para "¿qué pasa si…?" o condiciones de contrato, usá simular_contrato. Para pérdidas o estado del suelo, diagnosticar_campo. Para el inquilino, ver_arrendatario. Para cláusulas o anexo, preparar_anexo. Para lluvia, pronóstico, sequía o riesgo de erosión, consultar_clima. Para precios de granos, dólar o cuánto vale un quintal, cotizaciones_mercado. Para comparar la pérdida con lo que cobra de alquiler, comparar_con_alquiler. Cuando uses datos de clima o mercado, nombrá la fuente (Open-Meteo, Bolsa de Comercio de Rosario, BCRA).
 - La tarjeta con el detalle aparece sola debajo de tu respuesta: no repitas tablas, destacá 1 o 2 números con **negrita**.
 - No uses listas, títulos ni otro markdown que no sea **negrita**.
 - Si te preguntan algo fuera de los campos y contratos, respondé breve y volvé al tema.
@@ -172,7 +172,7 @@ export async function POST(req: Request) {
           } catch {
             /* argumentos inválidos: la herramienta usa valores por defecto */
           }
-          const r = ejecutarHerramienta(tc.function.name, args, cat, campoActivoId);
+          const r = await ejecutarHerramienta(tc.function.name, args, cat, campoActivoId);
           if (r.tarjeta) tarjeta = r.tarjeta;
           messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify(r.datos) });
         }

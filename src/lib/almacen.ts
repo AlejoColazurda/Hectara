@@ -15,6 +15,51 @@ const CLAVE = "hectara:v1";
 interface Guardado {
   chats: Chat[];
   creados: CamposCreados;
+  tareas?: Tarea[];
+}
+
+// ---------- Tareas programadas ----------
+export type Frecuencia = "una-vez" | "5-min" | "hora" | "dia" | "semana";
+export const FRECUENCIAS: Record<Frecuencia, { label: string; ms: number | null }> = {
+  "una-vez": { label: "Una sola vez", ms: null },
+  "5-min": { label: "Cada 5 minutos (demo)", ms: 5 * 60_000 },
+  hora: { label: "Cada hora", ms: 3_600_000 },
+  dia: { label: "Todos los días", ms: 86_400_000 },
+  semana: { label: "Todas las semanas", ms: 7 * 86_400_000 },
+};
+
+export interface Ejecucion {
+  fecha: number;
+  texto: string;
+  tarjeta?: Mensaje["tarjeta"];
+  fuente?: Mensaje["fuente"];
+}
+
+export interface Tarea {
+  id: string;
+  descripcion: string;
+  frecuencia: Frecuencia;
+  campoId?: string;
+  activa: boolean;
+  proxima: number | null; // timestamp de la próxima ejecución
+  ejecuciones: Ejecucion[]; // más reciente primero
+}
+
+export function tareasDeEjemplo(ahora: number): Tarea[] {
+  const t = (id: string, descripcion: string, frecuencia: Frecuencia, campoId?: string): Tarea => ({
+    id,
+    descripcion,
+    frecuencia,
+    campoId,
+    activa: true,
+    proxima: ahora + (FRECUENCIAS[frecuencia].ms ?? 0),
+    ejecuciones: [],
+  });
+  return [
+    t("t-soja", "Fijate la pizarra de soja de Rosario y avisame si cayó más de 3% en la semana; decime cuánto vale hoy mi alquiler de El Ombú en dólares.", "dia", "el-ombu"),
+    t("t-lluvia", "Revisá el pronóstico de El Ombú y alertame si algún día supera 30 mm, por el riesgo de erosión hacia el arroyo.", "dia", "el-ombu"),
+    t("t-resumen", "Resumime la pérdida de suelo de mis campos contra lo que cobro de alquiler y decime cuál es el más urgente.", "semana"),
+  ];
 }
 
 const HORA = 3_600_000;

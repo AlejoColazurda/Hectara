@@ -3,6 +3,7 @@ import { getArrendatario, getCampo } from "@/data/campos";
 import { fmtNum, fmtUsd, simularContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 import type { Tarjeta } from "@/lib/respuestas";
+import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
 import { Badge, LoteSilueta, SEMAFORO_STYLE, ScoreRing, cx } from "./ui";
 
 interface Acciones {
@@ -18,6 +19,12 @@ export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & 
       return <Simulacion tarjeta={tarjeta} {...acc} />;
     case "anexo":
       return <Anexo campoId={tarjeta.campoId} />;
+    case "clima":
+      return <TarjetaClima campoId={tarjeta.campoId} />;
+    case "mercado":
+      return <TarjetaMercado campoId={tarjeta.campoId} />;
+    case "alquiler":
+      return <TarjetaAlquiler campoId={tarjeta.campoId} />;
     case "ficha":
       return <FichaMini campoId={tarjeta.campoId} {...acc} />;
   }
