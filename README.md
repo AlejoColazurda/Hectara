@@ -5,7 +5,7 @@
 <p align="center"><strong>Hectara mide cuánto suelo, en dólares, pierde el dueño que alquila su campo, y le da las herramientas para cuidarlo en el próximo contrato.</strong></p>
 
 <p align="center">
-  <a href="https://hectara.vercel.app">hectara.vercel.app</a> · Aleph Hackathon Rosario 2026 · track Finanzas / Legal Agro
+  <a href="https://hectara.vercel.app">hectara.vercel.app</a> · Aleph Hackathon Rosario 2026 · track General
 </p>
 
 ---
