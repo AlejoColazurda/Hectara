@@ -56,18 +56,34 @@ Reglas:
 - Si llega una foto de una planilla de campaña o una factura de fertilizante: contá en una oración qué leíste (cultivo, rinde, fertilizante y dosis) y después compará con el diagnóstico del campo usando diagnosticar_campo. Si la imagen no es legible o no es una planilla, decilo.`;
 }
 
+// Si la key no tiene acceso a un modelo (404 model_not_found), se prueba el siguiente.
+// El primero que funciona queda recordado mientras viva la instancia.
+const MODELOS = [...new Set([MODEL, "muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1"])];
+let modeloQueFunciona: string | undefined;
+
 async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal) {
-  const res = await fetch(API_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    // Es un modelo que razona: el razonamiento consume tokens del mismo límite,
-    // así que dejamos margen y pedimos esfuerzo bajo para que responda rápido.
-    body: JSON.stringify({ model: MODEL, messages, tools: TOOLS, max_tokens: 2500, reasoning_effort: "low", temperature: 0.3 }),
-    signal,
-  });
-  if (!res.ok) throw new Error(`LLM HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const json = await res.json();
-  return json.choices?.[0]?.message as { content: string | null; tool_calls?: ToolCall[] };
+  const candidatos = modeloQueFunciona ? [modeloQueFunciona] : MODELOS;
+  let ultimoError = "";
+  for (const model of candidatos) {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      // Es un modelo que razona: el razonamiento consume tokens del mismo límite,
+      // así que dejamos margen y pedimos esfuerzo bajo para que responda rápido.
+      body: JSON.stringify({ model, messages, tools: TOOLS, max_tokens: 2500, reasoning_effort: "low", temperature: 0.3 }),
+      signal,
+    });
+    if (res.status === 404) {
+      ultimoError = `modelo ${model} no disponible para esta key`;
+      continue;
+    }
+    if (!res.ok) throw new Error(`LLM HTTP ${res.status} (${model}): ${(await res.text()).slice(0, 200)}`);
+    modeloQueFunciona = model;
+    const json = await res.json();
+    return json.choices?.[0]?.message as { content: string | null; tool_calls?: ToolCall[] };
+  }
+  modeloQueFunciona = undefined;
+  throw new Error(`ningún modelo disponible: ${ultimoError}`);
 }
 
 export async function POST(req: Request) {
@@ -82,8 +98,7 @@ export async function POST(req: Request) {
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
     console.warn(`[api/chat] usando respaldo: ${motivo}`);
-    // "motivo" queda en la respuesta para poder diagnosticar en producción sin acceso a los logs.
-    return Response.json({ ...responder(ultimo, campoActivoId), fuente: "respaldo", isFallback: true, motivo: motivo.slice(0, 160) });
+    return Response.json({ ...responder(ultimo, campoActivoId), fuente: "respaldo", isFallback: true });
   };
 
   const key = process.env.META_API_KEY;
