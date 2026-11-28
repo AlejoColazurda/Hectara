@@ -62,8 +62,26 @@ Reglas:
 const MODELOS = [...new Set([MODEL, "muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1"])];
 let modeloQueFunciona: string | undefined;
 
+// Pregunta a Meta qué modelos de texto tiene habilitados esta key (los de imagen,
+// voz o segmentación no sirven para el chat).
+async function modelosDeLaKey(key: string, signal: AbortSignal): Promise<string[]> {
+  try {
+    const res = await fetch(API_URL.replace(/\/chat\/completions$/, "/models"), { headers: { Authorization: `Bearer ${key}` }, signal });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: { id?: string }[] };
+    const ids = (json.data ?? []).map((m) => m.id ?? "").filter((id) => id && !/image|voice|transcribe|^sam/i.test(id));
+    return ids.sort((a, b) => Number(/spark/.test(b)) - Number(/spark/.test(a)) || b.localeCompare(a));
+  } catch {
+    return [];
+  }
+}
+
 async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal, tools: ReturnType<typeof construirTools>) {
-  const candidatos = modeloQueFunciona ? [modeloQueFunciona] : MODELOS;
+  let candidatos = modeloQueFunciona ? [modeloQueFunciona] : MODELOS;
+  if (!modeloQueFunciona) {
+    const habilitados = await modelosDeLaKey(key, signal);
+    if (habilitados.length) candidatos = [...new Set([...MODELOS.filter((m) => habilitados.includes(m)), ...habilitados])];
+  }
   let ultimoError = "";
   for (const model of candidatos) {
     const res = await fetch(API_URL, {
