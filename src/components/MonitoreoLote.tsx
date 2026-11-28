@@ -1,4 +1,4 @@
-import { Camera, Columns3, Pause, Play, Satellite, Video } from "lucide-react";
+import { Camera, Columns3, Pause, Play, Satellite, Sparkles, Trash, Upload, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ImagenSatelital } from "@/lib/satelite";
 import { getCampo, type Campo } from "@/data/campos";
@@ -41,10 +41,19 @@ function colorNdvi(v: number) {
   return `rgb(${paradas[paradas.length - 1][1].join(",")})`;
 }
 
-export default function MonitoreoLote({ campoId }: { campoId: string }) {
+interface Props {
+  campoId: string;
+  registrosUsuario: RegistroCamara[];
+  onAgregar: (r: RegistroCamara) => void;
+  onBorrar: (id: string) => void;
+}
+
+export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, onBorrar }: Props) {
   const campo = getCampo(campoId);
   const serie = campo.ndviHistory;
-  const registros = camarasDe(campoId);
+  // Ejemplos del campo + fotos que cargó el usuario, ordenados por mes.
+  const registros = [...camarasDe(campoId), ...registrosUsuario.filter((r) => r.campoId === campoId)].sort((a, b) => a.mes.localeCompare(b.mes));
+  const [cargando, setCargando] = useState(false);
   const [modo, setModo] = useState<Modo>("satelite");
   const [i, setI] = useState(serie.length - 5); // arranca en un invierno reciente
   const [reproduciendo, setReproduciendo] = useState(false);
@@ -102,7 +111,8 @@ export default function MonitoreoLote({ campoId }: { campoId: string }) {
             ))}
           </div>
         )}
-        {modo === "camaras" && <VistaCamara registro={registro} hayCamaras={registros.length > 0} />}
+        {modo === "camaras" && cargando && <CargarRegistro campoId={campoId} mesInicial={iso} meses={serie.map((_, k) => mesIso(k))} onCerrar={() => setCargando(false)} onListo={(r) => { onAgregar(r); setCargando(false); const k = serie.findIndex((_, x) => mesIso(x) === r.mes); if (k >= 0) setI(k); }} />}
+        {modo === "camaras" && !cargando && <VistaCamara registro={registro} hayCamaras={registros.length > 0} onBorrar={onBorrar} onCargar={() => setCargando(true)} />}
       </div>
 
       {/* Leyenda del modo */}
@@ -213,19 +223,25 @@ function VistaIlustrativa({ campo, ndvi, etiqueta, chica }: { campo: Campo; ndvi
   );
 }
 
-function VistaCamara({ registro, hayCamaras }: { registro: RegistroCamara | null; hayCamaras: boolean }) {
+function VistaCamara({ registro, hayCamaras, onBorrar, onCargar }: { registro: RegistroCamara | null; hayCamaras: boolean; onBorrar: (id: string) => void; onCargar: () => void }) {
   if (!hayCamaras) {
     return (
       <div className="flex aspect-[16/10] flex-col items-center justify-center gap-2 bg-subtle text-center">
         <Camera size={22} className="text-faint" />
-        <p className="text-sm font-medium text-muted">Sin cámaras instaladas en este campo</p>
-        <p className="max-w-[240px] text-xs text-faint">Las cámaras con IA registran qué se sembró, la cobertura de invierno y la erosión.</p>
+        <p className="text-sm font-medium text-muted">Todavía no hay registros de cámara</p>
+        <p className="max-w-[260px] text-xs text-faint">Subí una foto del lote: la IA detecta el cultivo, la cobertura y el suelo desnudo.</p>
+        <button onClick={onCargar} className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover"><Upload size={13} /> Cargar la primera foto</button>
       </div>
     );
   }
   if (!registro) {
     return (
-      <div className="flex aspect-[16/10] items-center justify-center bg-subtle text-sm text-faint">Todavía no hay registros de cámara en esta fecha</div>
+      <div className="flex aspect-[16/10] flex-col items-center justify-center gap-2 bg-subtle text-sm text-faint">
+        Todavía no hay registros de cámara en esta fecha
+        <button onClick={onCargar} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-hover">
+          <Upload size={13} /> Cargar registro
+        </button>
+      </div>
     );
   }
   return (
@@ -243,12 +259,23 @@ function VistaCamara({ registro, hayCamaras }: { registro: RegistroCamara | null
           <p className="text-xs">Imagen de la cámara en preparación</p>
         </div>
       )}
+      <div className="absolute right-2 top-2 flex gap-1">
+        {registro.propio && (
+          <button onClick={() => onBorrar(registro.id)} aria-label="Borrar registro" title="Borrar registro" className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white hover:bg-red">
+            <Trash size={13} />
+          </button>
+        )}
+        <button onClick={onCargar} className="inline-flex h-7 items-center gap-1 rounded-md bg-white/90 px-2 text-[11.5px] font-medium text-ink hover:bg-white">
+          <Upload size={12} /> Cargar registro
+        </button>
+      </div>
       <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red" /> {registro.camara}
       </span>
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-8">
         <p className="text-[13px] font-semibold text-white">{registro.titulo}</p>
         {registro.deteccion && <p className="mt-0.5 inline-block rounded bg-white/15 px-1.5 py-0.5 text-[11px] text-white">IA: {registro.deteccion}</p>}
+        {registro.resumen && <p className="mt-1 text-[11.5px] leading-snug text-white/85">{registro.resumen}</p>}
       </div>
     </div>
   );
@@ -286,6 +313,124 @@ function useSatelite(campo: Campo, mes: string) {
 }
 
 const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
+
+// ---------- Carga de un registro de cámara (foto + mes) con análisis de IA ----------
+async function reducirFoto(file: File, max = 960): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, err) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = err;
+      i.src = url;
+    });
+    const escala = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * escala);
+    c.height = Math.round(img.height * escala);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.78);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function CargarRegistro({
+  campoId,
+  mesInicial,
+  meses,
+  onCerrar,
+  onListo,
+}: {
+  campoId: string;
+  mesInicial: string;
+  meses: string[];
+  onCerrar: () => void;
+  onListo: (r: RegistroCamara) => void;
+}) {
+  const [foto, setFoto] = useState<string | null>(null);
+  const [mes, setMes] = useState(mesInicial);
+  const [camara, setCamara] = useState("Cámara 1");
+  const [estado, setEstado] = useState<"elegir" | "analizando" | "error">("elegir");
+
+  const guardar = async () => {
+    if (!foto) return;
+    setEstado("analizando");
+    let r: RegistroCamara = { id: `reg-${Date.now().toString(36)}`, campoId, mes, tipo: "foto", src: foto, camara, titulo: "Registro cargado", propio: true };
+    try {
+      const res = await fetch("/api/analizar-foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen: foto, mes }) });
+      const { analisis } = await res.json();
+      if (analisis) {
+        const partes = [analisis.cultivo, `cobertura ${analisis.coberturaPct}%`, `suelo desnudo ${analisis.sueloDesnudoPct}%`];
+        if (analisis.erosion !== "sin señales") partes.push(`erosión ${analisis.erosion}`);
+        r = { ...r, titulo: analisis.titulo, deteccion: partes.join(" · "), resumen: analisis.resumen };
+      } else {
+        r = { ...r, deteccion: "Sin análisis de IA (no disponible)" };
+      }
+    } catch {
+      r = { ...r, deteccion: "Sin análisis de IA (no disponible)" };
+    }
+    onListo(r);
+  };
+
+  return (
+    <div className="flex aspect-[16/10] flex-col gap-3 bg-surface p-4">
+      <div className="flex items-center justify-between">
+        <p className="flex items-center gap-1.5 text-sm font-semibold">
+          <Upload size={15} className="text-brand" /> Cargar registro de cámara
+        </p>
+        <button onClick={onCerrar} className="text-xs text-muted hover:text-ink">
+          Cancelar
+        </button>
+      </div>
+      <div className="flex min-h-0 flex-1 gap-3">
+        <label className="relative flex w-1/2 cursor-pointer items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-line-strong bg-subtle text-center text-xs text-muted hover:border-brand/50">
+          {foto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={foto} alt="Foto elegida" className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            <span className="flex flex-col items-center gap-1 px-2">
+              <Camera size={20} /> Elegí o sacá una foto del lote
+            </span>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f && f.type.startsWith("image/")) setFoto(await reducirFoto(f));
+            }}
+          />
+        </label>
+        <div className="flex w-1/2 flex-col gap-2 text-[12.5px]">
+          <label className="flex flex-col gap-1">
+            <span className="text-muted">Mes</span>
+            <select value={mes} onChange={(e) => setMes(e.target.value)} className="rounded-lg border border-line-strong bg-surface px-2 py-1.5 outline-none">
+              {meses.map((m) => (
+                <option key={m} value={m}>
+                  {mesLargo(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted">Cámara o lugar</span>
+            <input value={camara} onChange={(e) => setCamara(e.target.value)} className="rounded-lg border border-line-strong bg-surface px-2 py-1.5 outline-none" />
+          </label>
+          <button
+            onClick={guardar}
+            disabled={!foto || estado === "analizando"}
+            className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-[13px] font-medium text-white hover:bg-brand-hover disabled:opacity-40"
+          >
+            <Sparkles size={14} /> {estado === "analizando" ? "La IA está mirando la foto…" : "Analizar y guardar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function VistaSatelite({ campo, mes, ndvi, etiqueta, chica }: { campo: Campo; mes: string; ndvi: number; etiqueta: string; chica?: boolean }) {
   const { cargando, img } = useSatelite(campo, mes);

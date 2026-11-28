@@ -6,6 +6,7 @@ import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/a
 import { UMBRAL_COBERTURA, diagnosticar } from "@/lib/diagnostico";
 import { VARIABLES_BASE } from "@/lib/respuestas";
 import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
+import type { RegistroCamara } from "@/data/monitoreo";
 import MonitoreoLote from "./MonitoreoLote";
 import SelectorCampo from "./SelectorCampo";
 import { Badge, Card, SEMAFORO_STYLE, ScoreRing, SemaforoLuces, cx } from "./ui";
@@ -15,9 +16,12 @@ interface Props {
   onCampo: (id: string) => void;
   onIrAlChat: () => void;
   onPreguntar: (texto: string) => void;
+  registros: RegistroCamara[];
+  onAgregarRegistro: (r: RegistroCamara) => void;
+  onBorrarRegistro: (id: string) => void;
 }
 
-export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar }: Props) {
+export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro }: Props) {
   const campo = getCampo(campoId);
   const d = useMemo(() => diagnosticar(campo), [campo]);
   const arr = getArrendatario(campo.arrendatarioId);
@@ -101,7 +105,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                 )}
               </Card>
               </div>
-            <MonitoreoLote campoId={campoId} key={campoId} />
+            <MonitoreoLote campoId={campoId} key={campoId} registrosUsuario={registros} onAgregar={onAgregarRegistro} onBorrar={onBorrarRegistro} />
           </div>
 
           {/* Datos reales de hoy: alquiler vs. pérdida, mercado y clima del lote */}

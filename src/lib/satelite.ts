@@ -51,7 +51,33 @@ function puntaje(buf: Buffer): { valor: number; nubes: number } {
   return { valor: 1 - nubes - oscuros / validos, nubes };
 }
 
+// Tope de pedidos simultáneos hacia la NASA por instancia (no limita al usuario: solo encola).
+const MAX_EN_VUELO = 12;
+let enVuelo = 0;
+const espera: (() => void)[] = [];
+async function turno() {
+  if (enVuelo < MAX_EN_VUELO) {
+    enVuelo++;
+    return;
+  }
+  await new Promise<void>((ok) => espera.push(ok));
+  enVuelo++;
+}
+function liberar() {
+  enVuelo--;
+  espera.shift()?.();
+}
+
 async function pedir(capa: keyof typeof CAPAS, caja: string, fecha: string): Promise<Buffer | null> {
+  await turno();
+  try {
+    return await pedirDirecto(capa, caja, fecha);
+  } finally {
+    liberar();
+  }
+}
+
+async function pedirDirecto(capa: keyof typeof CAPAS, caja: string, fecha: string): Promise<Buffer | null> {
   const url = `${WMS}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${CAPAS[capa]}&CRS=EPSG:4326&BBOX=${caja}&WIDTH=${LADO}&HEIGHT=${LADO}&FORMAT=image/png&TIME=${fecha}&STYLES=`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });

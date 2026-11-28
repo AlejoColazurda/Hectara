@@ -6,6 +6,7 @@ export interface DatosUsuario {
   chats: unknown[];
   creados: { campos: unknown[]; arrendatarios: unknown[]; contratos: unknown[] };
   tareas: unknown[];
+  registros?: unknown[];
   actualizado: number;
 }
 

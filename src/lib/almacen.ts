@@ -1,5 +1,6 @@
 // Estado que se guarda en el navegador (sin base de datos): chats y campos creados.
 import { conversaciones, type CamposCreados } from "@/data/campos";
+import type { RegistroCamara } from "@/data/monitoreo";
 import type { Mensaje } from "@/lib/respuestas";
 
 export interface Chat {
@@ -16,6 +17,7 @@ export interface Guardado {
   chats: Chat[];
   creados: CamposCreados;
   tareas?: Tarea[];
+  registros?: RegistroCamara[]; // fotos de cámara cargadas por el usuario
 }
 
 // ---------- Tareas programadas ----------

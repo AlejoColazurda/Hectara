@@ -6,6 +6,7 @@ import { construirCampo, getCampo, registrarCreados, type CamposCreados, type Nu
 import { useClerk, useUser } from "@clerk/nextjs";
 import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, sinImagenes, tareasDeEjemplo, type Chat, type Frecuencia, type Guardado, type Tarea } from "@/lib/almacen";
 import Bienvenida from "./Bienvenida";
+import type { RegistroCamara } from "@/data/monitoreo";
 import { responder, type Mensaje } from "@/lib/respuestas";
 import ChatView from "./ChatView";
 import type { ImagenAdjunta } from "./Composer";
@@ -33,6 +34,7 @@ export default function AppShell() {
   const [puedeGuardar, setPuedeGuardar] = useState(false); // false si no se pudo leer la copia del servidor
   const [ahora, setAhora] = useState<number | null>(null);
   const [tareas, setTareas] = useState<Tarea[]>([]);
+  const [registros, setRegistros] = useState<RegistroCamara[]>([]); // fotos de cámara cargadas por el usuario
   const [ejecutando, setEjecutando] = useState<string | null>(null);
   const [creandoCampo, setCreandoCampo] = useState(false);
   const [pensando, setPensando] = useState(false);
@@ -89,6 +91,7 @@ export default function AppShell() {
         setCreados(g.creados);
         setChats(g.chats);
         setTareas(g.tareas ?? tareasDeEjemplo(Date.now()));
+        setRegistros(g.registros ?? []);
       } else {
         setChats(chatsDeEjemplo(Date.now()));
         setTareas(tareasDeEjemplo(Date.now()));
@@ -105,7 +108,7 @@ export default function AppShell() {
   useEffect(() => {
     if (!cargado || !cuenta) return;
     if (cuenta === "demo") {
-      guardar({ chats, creados, tareas });
+      guardar({ chats, creados, tareas, registros });
       return;
     }
     if (!puedeGuardar) return;
@@ -115,7 +118,7 @@ export default function AppShell() {
         const r = await fetch("/api/mis-datos", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chats: sinImagenes(chats), creados, tareas }),
+          body: JSON.stringify({ chats: sinImagenes(chats), creados, tareas, registros }),
         });
         setEstadoGuardado(r.ok ? "ok" : "error");
       } catch {
@@ -123,7 +126,7 @@ export default function AppShell() {
       }
     }, 1500);
     return () => clearTimeout(t);
-  }, [chats, creados, tareas, cargado, cuenta, puedeGuardar]);
+  }, [chats, creados, tareas, registros, cargado, cuenta, puedeGuardar]);
 
   const entrarDemo = () => {
     localStorage.setItem(CLAVE_MODO, "demo");
@@ -415,7 +418,15 @@ export default function AppShell() {
             />
           )}
           {seccion === "chat" && vista === "visualizador" && (
-            <Visualizador campoId={campoActivo} onCampo={setCampoActivo} onIrAlChat={() => setVista("chat")} onPreguntar={(t) => enviar(t)} />
+            <Visualizador
+              campoId={campoActivo}
+              onCampo={setCampoActivo}
+              onIrAlChat={() => setVista("chat")}
+              onPreguntar={(t) => enviar(t)}
+              registros={registros}
+              onAgregarRegistro={(r) => setRegistros((rs) => [...rs, r])}
+              onBorrarRegistro={(id) => setRegistros((rs) => rs.filter((x) => x.id !== id))}
+            />
           )}
         </div>
       </main>

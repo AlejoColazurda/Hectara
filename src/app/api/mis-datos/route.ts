@@ -19,7 +19,7 @@ export async function GET() {
 export async function PUT(req: Request) {
   const { userId } = await auth();
   if (!userId) return Response.json({ error: "Iniciá sesión" }, { status: 401 });
-  let body: { chats?: unknown; creados?: unknown; tareas?: unknown };
+  let body: { chats?: unknown; creados?: unknown; tareas?: unknown; registros?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -33,6 +33,7 @@ export async function PUT(req: Request) {
     const actualizado = await guardarDatos(userId, {
       chats: body.chats,
       tareas: body.tareas,
+      registros: Array.isArray(body.registros) ? body.registros : [],
       creados: { campos: c.campos, arrendatarios: c.arrendatarios, contratos: c.contratos },
     });
     return Response.json({ ok: true, actualizado });
