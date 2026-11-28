@@ -108,6 +108,15 @@ src/
 public/marca/          logo, isotipo y loader
 ```
 
+## Equipo
+
+| Integrante | Email |
+|---|---|
+| Pablo Perez | 2paberez@gmail.com |
+| Facundo Perez | facuperez722@gmail.com |
+| Julia Roco | Rocomaj1984@gmail.com |
+| Alejo Colazurda | acolazurda@gmail.com |
+
 ## Datos provisorios
 
 - Los campos de ejemplo (El Ombú, La Esperanza, San Ramón) y sus arrendatarios tienen datos ficticios para la demo.
