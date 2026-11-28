@@ -20,7 +20,7 @@ const buscarArr = (cat: Catalogo, id: string): Arrendatario =>
 export type Tarjeta =
   | { tipo: "diagnostico"; campoId: string }
   | { tipo: "simulacion"; campoId: string; variables: VariablesContrato }
-  | { tipo: "anexo"; campoId: string }
+  | { tipo: "anexo"; campoId: string; variables?: VariablesContrato }
   | { tipo: "ficha"; campoId: string }
   | { tipo: "clima"; campoId: string }
   | { tipo: "mercado"; campoId: string }

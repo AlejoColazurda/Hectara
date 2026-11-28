@@ -1,6 +1,10 @@
-import { ArrowRight, FileText, LayoutDashboard, MapPin, WavesHorizontal } from "lucide-react";
+import { ArrowRight, Download, FileText, LayoutDashboard, MapPin, WavesHorizontal } from "lucide-react";
+import { useState } from "react";
+import type { VariablesContrato } from "@/lib/agronomy";
+import { armarAnexo } from "@/lib/anexo";
+import { descargarAnexoPdf } from "@/lib/anexoPdf";
 import { getArrendatario, getCampo } from "@/data/campos";
-import { fmtNum, fmtUsd, simularContrato } from "@/lib/agronomy";
+import { fmtUsd, simularContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 import type { Tarjeta } from "@/lib/respuestas";
 import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
@@ -21,7 +25,7 @@ export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & 
     case "simulacion":
       return <Simulacion tarjeta={tarjeta} {...acc} />;
     case "anexo":
-      return <Anexo campoId={tarjeta.campoId} />;
+      return <Anexo campoId={tarjeta.campoId} variables={tarjeta.variables} />;
     case "clima":
       return <TarjetaClima campoId={tarjeta.campoId} />;
     case "mercado":
@@ -118,15 +122,12 @@ function Simulacion({ tarjeta, onVerTablero }: { tarjeta: Extract<Tarjeta, { tip
   );
 }
 
-function Anexo({ campoId }: { campoId: string }) {
-  const campo = getCampo(campoId);
-  const d = diagnosticar(campo);
-  const p = d.balance.lineas.find((l) => l.nutriente === "P")!;
-  const clausulas = [
-    ["Primera · Línea base", `Extracción de ${fmtNum(p.extraidoKgHa)} kg P/ha en la campaña ${campo.campaniaActual}; puntaje de suelo ${d.puntaje}/100.`],
-    ["Segunda · Reposición mínima", `Reponer al menos el 80% del P y S extraídos o ajustar el canon en ${fmtUsd(d.balance.usdHa, 1)}/ha.`],
-    ["Tercera · Rotación y cobertura", `Una gramínea cada dos campañas y cobertura invernal con NDVI ≥ 0,40.`],
-  ];
+function Anexo({ campoId, variables }: { campoId: string; variables?: VariablesContrato }) {
+  const anexo = armarAnexo(campoId, variables);
+  const campo = anexo.campo;
+  const [bajando, setBajando] = useState(false);
+  // En la tarjeta va una versión corta: la primera oración de cada cláusula.
+  const clausulas = anexo.clausulas.map((c) => [c.titulo, c.texto.split(/(?<=\.)\s(?=[A-ZÁÉÍÓÚ])/)[0]]);
   return (
     <div className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
       <div className="flex h-[132px] w-[100px] shrink-0 flex-col gap-1.5 rounded-md border border-line bg-subtle p-2.5 shadow-sm">
@@ -147,7 +148,23 @@ function Anexo({ campoId }: { campoId: string }) {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-[11px] text-faint">Borrador. La descarga en PDF llega en el próximo hito.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            onClick={async () => {
+              setBajando(true);
+              try {
+                await descargarAnexoPdf(campoId, variables);
+              } finally {
+                setBajando(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-[13px] font-medium text-white hover:bg-brand-hover disabled:opacity-60"
+            disabled={bajando}
+          >
+            <Download size={14} /> {bajando ? "Armando PDF…" : "Descargar PDF"}
+          </button>
+          <span className="text-[11px] text-faint">Borrador: revisalo con un abogado antes de firmar.</span>
+        </div>
       </div>
     </div>
   );

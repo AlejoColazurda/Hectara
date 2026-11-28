@@ -5,6 +5,7 @@ import { getCampo, type Campo } from "@/data/campos";
 import { camarasDe, type RegistroCamara } from "@/data/monitoreo";
 import { fmtNum } from "@/lib/agronomy";
 import type { AnalisisFoto } from "@/lib/analizarFoto";
+import { medirSuelo, type MedicionSuelo } from "@/lib/sueloPixeles";
 import { cx } from "./ui";
 
 type Modo = "satelite" | "camaras";
@@ -285,12 +286,26 @@ export function textoDeteccion(a: AnalisisFoto) {
 }
 
 export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: RegistroCamara; onBorrar?: (id: string) => void; onCargar?: () => void }) {
+  // resaltada: índice de zona, -1 = la capa de suelo expuesto medida, null = nada.
   const [resaltada, setResaltada] = useState<number | null>(null);
   const [verZonas, setVerZonas] = useState(true);
-  const zonas = registro.zonas ?? [];
+  const [medicion, setMedicion] = useState<MedicionSuelo | null>(null);
+  const esFoto = registro.tipo === "foto" && !!registro.src;
+  useEffect(() => {
+    if (!esFoto || !registro.src) return;
+    let vivo = true;
+    medirSuelo(registro.src).then((r) => vivo && setMedicion(r));
+    return () => {
+      vivo = false;
+    };
+  }, [esFoto, registro.src]);
+  // Con la medición por píxeles, los recuadros de "suelo" de la IA sobran: el suelo ya está pintado entero.
+  const zonas = (registro.zonas ?? []).filter((z) => !medicion || z.tipo !== "suelo");
   const m = leerDeteccion(registro.deteccion);
-  const conNumeros = m.cobertura !== null;
-  const desnudo = m.desnudo ?? (m.cobertura !== null ? 100 - m.cobertura : 0);
+  const cobertura = medicion?.coberturaPct ?? m.cobertura;
+  const conNumeros = cobertura !== null;
+  const desnudo = medicion ? medicion.sueloPct : (m.desnudo ?? (m.cobertura !== null ? 100 - m.cobertura : 0));
+  const hayCapas = zonas.length > 0 || !!medicion;
 
   return (
     <div>
@@ -299,7 +314,7 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
           registro.tipo === "video" ? (
             <video src={registro.src} className="h-full w-full object-cover" autoPlay muted loop playsInline />
           ) : (
-            <FotoConZonas registro={registro} zonas={verZonas ? zonas : []} resaltada={resaltada} />
+            <FotoConZonas registro={registro} zonas={verZonas ? zonas : []} mascara={verZonas ? medicion?.mascara : undefined} resaltada={resaltada} />
           )
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
@@ -329,7 +344,7 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-[14px] font-semibold leading-snug">{registro.titulo}</p>
-            {(conNumeros || m.erosion) && (
+            {m.cultivo && (conNumeros || m.erosion) && (
               <div className="mt-1 flex flex-wrap gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] font-medium text-brand">
                   <Sparkles size={11} /> {m.cultivo}
@@ -338,7 +353,7 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
               </div>
             )}
           </div>
-          {zonas.length > 0 && (
+          {hayCapas && (
             <button
               onClick={() => setVerZonas((v) => !v)}
               className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[11.5px] font-medium text-muted hover:bg-subtle"
@@ -351,20 +366,32 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
         {conNumeros ? (
           <div>
             <div className="flex h-2.5 overflow-hidden rounded-full bg-subtle">
-              <div className="bg-green" style={{ width: `${m.cobertura}%` }} />
+              <div className="bg-green" style={{ width: `${cobertura}%` }} />
               <div className="bg-[#B07A3E]" style={{ width: `${desnudo}%` }} />
             </div>
             <div className="mt-1 flex justify-between text-[12px]">
-              <span className="font-medium text-green">Cobertura viva {m.cobertura}%</span>
-              <span className="font-medium text-[#8A5A26]">Suelo desnudo {desnudo}%</span>
+              <span className="font-medium text-green">Cobertura viva {cobertura}%</span>
+              <span className="font-medium text-[#8A5A26]">Suelo expuesto {desnudo}%</span>
             </div>
+            {medicion && <p className="mt-0.5 text-[11px] text-faint">Medido píxel por píxel sobre el terreno visible de la foto.</p>}
           </div>
         ) : (
           registro.deteccion && <p className="text-[12px] text-muted">IA: {registro.deteccion}</p>
         )}
 
-        {verZonas && zonas.length > 0 && (
+        {verZonas && hayCapas && (
           <div className="flex flex-wrap gap-1.5" onMouseLeave={() => setResaltada(null)}>
+            {medicion && (
+              <button
+                onMouseEnter={() => setResaltada(-1)}
+                onFocus={() => setResaltada(-1)}
+                onClick={() => setResaltada((r) => (r === -1 ? null : -1))}
+                className={cx("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium transition-colors", resaltada === -1 ? "border-ink bg-subtle" : "border-line")}
+              >
+                <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: "rgba(245,158,11,0.75)" }} />
+                Suelo expuesto · medido
+              </button>
+            )}
             {zonas.map((z, i) => (
               <button
                 key={i}
@@ -383,7 +410,11 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
         )}
 
         {registro.resumen && <p className="text-[12.5px] leading-snug text-muted">{registro.resumen}</p>}
-        {zonas.length > 0 && <p className="text-[11px] text-faint">Zonas marcadas por IA, aproximadas. Pasá el mouse por cada una para resaltarla.</p>}
+        {hayCapas && (
+          <p className="text-[11px] text-faint">
+            {medicion ? "El suelo expuesto se mide en la foto; las zonas numeradas las marca la IA y son aproximadas." : "Zonas marcadas por IA, aproximadas."} Pasá el mouse por cada una para resaltarla.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -393,7 +424,7 @@ export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: Regi
 const COLOR_ZONA: Record<string, string> = { cultivo: "#4ADE80", suelo: "#F59E0B", rastrojo: "#EAB308", erosion: "#F87171", agua: "#60A5FA", otro: "#E5E7EB" };
 const ASPECTO_VISOR = 16 / 10; // el visor es aspect-[16/10] con object-cover
 
-function FotoConZonas({ registro, zonas, resaltada }: { registro: RegistroCamara; zonas: NonNullable<RegistroCamara["zonas"]>; resaltada: number | null }) {
+function FotoConZonas({ registro, zonas, mascara, resaltada }: { registro: RegistroCamara; zonas: NonNullable<RegistroCamara["zonas"]>; mascara?: string; resaltada: number | null }) {
   // Proporción real de la foto, para corregir el recorte de object-cover al ubicar las zonas.
   const [aspecto, setAspecto] = useState<number | null>(null);
 
@@ -413,7 +444,14 @@ function FotoConZonas({ registro, zonas, resaltada }: { registro: RegistroCamara
     <div key={registro.id} className="absolute inset-0 overflow-hidden">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={registro.src} alt={registro.titulo} onLoad={(e) => setAspecto(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)} className="h-full w-full object-cover" />
-      {zonas.length > 0 && aspecto && (
+      {mascara && (
+        // Capa de suelo expuesto: mismo encuadre que la foto (object-cover), aparece tras el barrido.
+        <div className="pointer-events-none absolute inset-0 transition-opacity duration-200" style={{ opacity: resaltada === null || resaltada === -1 ? 1 : 0.25 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={mascara} alt="" className="h-full w-full object-cover" style={{ animation: "aparecer 0.5s ease-out 0.9s both" }} />
+        </div>
+      )}
+      {(zonas.length > 0 || mascara) && aspecto && (
         <>
           {/* Barrido de "escaneo" y luego aparecen las zonas detectadas, una por una */}
           <div className="pointer-events-none absolute inset-x-0 h-0.5 bg-white/80 shadow-[0_0_14px_4px_rgba(255,255,255,0.45)]" style={{ animation: "escaneo 1.4s ease-in-out both" }} />

@@ -50,8 +50,19 @@ export function construirTools(CAMPO_IDS: string[]) {
     type: "function",
     function: {
       name: "preparar_anexo",
-      description: "Prepara el borrador del anexo de custodia de suelo para el próximo contrato de un campo y lo muestra en pantalla.",
-      parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
+      description: "Prepara el borrador del anexo de custodia de suelo para el próximo contrato de un campo: lo muestra en pantalla con un botón para descargarlo en PDF. Si la dueña pidió condiciones (reposición, rotación, cobertura, penalidad, plazo), pasalas; si no, se usan las recomendadas.",
+      parameters: {
+        type: "object",
+        properties: {
+          campo_id: { type: "string", enum: CAMPO_IDS },
+          reposicion_exigida_pct: { type: "number", description: "% de P y S extraídos que el arrendatario debe reponer (0-100)" },
+          rotacion_graminea: { type: "boolean", description: "Exigir una gramínea cada dos campañas" },
+          cobertura_invierno: { type: "boolean", description: "Exigir cultivo de cobertura invernal" },
+          plazo_campanias: { type: "number", description: "Plazo en campañas (1-5)" },
+          penalidad_qq_ha: { type: "number", description: "Penalidad en quintales de soja por ha" },
+        },
+        required: ["campo_id"],
+      },
     },
   },
   {
@@ -139,6 +150,18 @@ export interface ResultadoHerramienta {
 type Args = Record<string, unknown>;
 const num = (v: unknown, def: number, min: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
+
+// Condiciones del contrato pedidas por la IA (con topes); lo que no viene usa las recomendadas.
+function variablesDe(args: Record<string, unknown>): VariablesContrato {
+  return {
+    ...VARIABLES_RECOMENDADAS,
+    reposicionExigidaPct: num(args.reposicion_exigida_pct, VARIABLES_RECOMENDADAS.reposicionExigidaPct, 0, 100),
+    rotacionGraminea: bool(args.rotacion_graminea, VARIABLES_RECOMENDADAS.rotacionGraminea),
+    coberturaInvierno: bool(args.cobertura_invierno, VARIABLES_RECOMENDADAS.coberturaInvierno),
+    plazoCampanias: Math.round(num(args.plazo_campanias, VARIABLES_RECOMENDADAS.plazoCampanias, 1, 5)),
+    penalidadQqHa: num(args.penalidad_qq_ha, VARIABLES_RECOMENDADAS.penalidadQqHa, 0, 20),
+  };
+}
 
 export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catalogo, campoDefault: string): Promise<ResultadoHerramienta> {
   const campo = cat.campos.find((c) => c.id === args.campo_id) ?? cat.campos.find((c) => c.id === campoDefault) ?? cat.campos[0];
@@ -278,14 +301,7 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
         },
       };
     case "simular_contrato": {
-      const v: VariablesContrato = {
-        ...VARIABLES_RECOMENDADAS,
-        reposicionExigidaPct: num(args.reposicion_exigida_pct, VARIABLES_RECOMENDADAS.reposicionExigidaPct, 0, 100),
-        rotacionGraminea: bool(args.rotacion_graminea, VARIABLES_RECOMENDADAS.rotacionGraminea),
-        coberturaInvierno: bool(args.cobertura_invierno, VARIABLES_RECOMENDADAS.coberturaInvierno),
-        plazoCampanias: Math.round(num(args.plazo_campanias, VARIABLES_RECOMENDADAS.plazoCampanias, 1, 5)),
-        penalidadQqHa: num(args.penalidad_qq_ha, VARIABLES_RECOMENDADAS.penalidadQqHa, 0, 20),
-      };
+      const v = variablesDe(args);
       const s = simularContrato(campo.campania, campo.hectareas, campo.factores, v);
       return {
         tarjeta: { tipo: "simulacion", campoId, variables: v },
@@ -306,16 +322,19 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
       const c = cat.contratos.find((x) => x.campoId === campoId);
       return { tarjeta: { tipo: "ficha", campoId }, datos: { arrendatario: a, contrato: c, campo: campo.nombre } };
     }
-    case "preparar_anexo":
+    case "preparar_anexo": {
+      const v = variablesDe(args);
       return {
-        tarjeta: { tipo: "anexo", campoId },
+        tarjeta: { tipo: "anexo", campoId, variables: v },
         datos: {
           campo: campo.nombre,
           linea_base: { puntaje: d.puntaje, usd_ha: r1(d.balance.usdHa), reposicion_pct: Math.round(d.balance.reposicionPct) },
-          clausulas: ["Línea base y estado nutricional", "Reposición mínima del 80% de P y S o ajuste de canon", "Rotación con gramíneas y cobertura invernal"],
-          nota: "El borrador ya se muestra en pantalla.",
+          condiciones: v,
+          clausulas: ["Objeto", "Línea base", `Reposición mínima del ${v.reposicionExigidaPct}% de P y S`, ...(v.rotacionGraminea ? ["Rotación con gramíneas"] : []), ...(v.coberturaInvierno ? ["Cobertura invernal"] : []), ...(v.penalidadQqHa > 0 ? [`Penalidad de ${v.penalidadQqHa} qq/ha`] : []), "Plazo y control"],
+          nota: "El borrador ya se muestra en pantalla con el botón Descargar PDF.",
         },
       };
+    }
     default:
       return { datos: { error: `Herramienta desconocida: ${nombre}` } };
   }
