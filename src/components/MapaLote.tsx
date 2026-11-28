@@ -64,7 +64,7 @@ export default function MapaLote({ localidad, onCambio }: Props) {
       const m = Lf.map(div.current, { center: [-33.4, -61.6], zoom: 7, zoomControl: true, attributionControl: true });
       Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
         maxZoom: 18,
-        attribution: "Imágenes © Esri",
+        attribution: "Imágenes: Esri, Maxar, Earthstar Geographics y la comunidad GIS",
       }).addTo(m);
       Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 18 }).addTo(m);
       capa.current = Lf.layerGroup().addTo(m);
@@ -137,7 +137,7 @@ export default function MapaLote({ localidad, onCambio }: Props) {
       </div>
       {aviso && <p className="text-xs text-red">{aviso}</p>}
       <p className="text-[11px] text-faint">
-        {puntos.length < 3 ? `${puntos.length} de 3 puntos mínimos` : "Contorno listo: la superficie y la ubicación se completan solas."} · Imágenes satelitales © Esri
+        {puntos.length < 3 ? `${puntos.length} de 3 puntos mínimos` : "Contorno listo: la superficie y la ubicación se completan solas."} · Imágenes: Esri, Maxar, Earthstar Geographics y la comunidad GIS
       </p>
     </div>
   );

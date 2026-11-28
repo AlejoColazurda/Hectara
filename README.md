@@ -117,6 +117,10 @@ public/marca/          logo, isotipo y loader
 | Julia Roco | Rocomaj1984@gmail.com |
 | Alejo Colazurda | acolazurda@gmail.com |
 
+## Licencia
+
+El código está bajo licencia [MIT](LICENSE). Las licencias de las librerías y las condiciones de los datos externos (NASA, Open-Meteo, Esri, BCR, BCRA, Meta) están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). El nombre y el logo de Hectara no están incluidos en la licencia del código.
+
 ## Datos provisorios
 
 - Los campos de ejemplo (El Ombú, La Esperanza, San Ramón) y sus arrendatarios tienen datos ficticios para la demo.
