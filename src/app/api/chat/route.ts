@@ -109,7 +109,17 @@ export async function POST(req: Request) {
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
     console.warn(`[api/chat] usando respaldo: ${motivo}`);
-    return Response.json({ ...responder(ultimo, campoActivoId, cat), fuente: "respaldo", isFallback: true });
+    // Código genérico (sin detalles del error) para saber por qué no respondió la IA.
+    const codigo = /META_API_KEY/.test(motivo)
+      ? "sin_key"
+      : /ningún modelo|404/.test(motivo)
+        ? "modelo_no_disponible"
+        : /HTTP 401|HTTP 403/.test(motivo)
+          ? "key_invalida"
+          : /abort/i.test(motivo)
+            ? "timeout"
+            : "error_api";
+    return Response.json({ ...responder(ultimo, campoActivoId, cat), fuente: "respaldo", isFallback: true, motivoCodigo: codigo });
   };
 
   const key = process.env.META_API_KEY;
