@@ -1,0 +1,157 @@
+import { ArrowRight, FileText, LayoutDashboard, MapPin, WavesHorizontal } from "lucide-react";
+import { getArrendatario, getCampo } from "@/data/campos";
+import { fmtNum, fmtUsd, simularContrato } from "@/lib/agronomy";
+import { diagnosticar } from "@/lib/diagnostico";
+import type { Tarjeta } from "@/lib/respuestas";
+import { Badge, LoteSilueta, SEMAFORO_STYLE, ScoreRing, cx } from "./ui";
+
+interface Acciones {
+  onVerTablero: (campoId: string) => void;
+  onVerFicha: (campoId: string) => void;
+}
+
+export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & Acciones) {
+  switch (tarjeta.tipo) {
+    case "diagnostico":
+      return <Diagnostico campoId={tarjeta.campoId} {...acc} />;
+    case "simulacion":
+      return <Simulacion tarjeta={tarjeta} {...acc} />;
+    case "anexo":
+      return <Anexo campoId={tarjeta.campoId} />;
+    case "ficha":
+      return <FichaMini campoId={tarjeta.campoId} {...acc} />;
+  }
+}
+
+function Diagnostico({ campoId, onVerTablero }: { campoId: string } & Acciones) {
+  const campo = getCampo(campoId);
+  const d = diagnosticar(campo);
+  const s = SEMAFORO_STYLE[d.semaforo];
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center gap-4 p-4">
+        <ScoreRing score={d.puntaje} estado={d.semaforo} size={76} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{campo.nombre}</span>
+            <Badge tone={d.semaforo === "ROJO" ? "red" : d.semaforo === "AMARILLO" ? "amber" : "green"}>Suelo {s.label.toLowerCase()}</Badge>
+          </div>
+          <p className="mt-1 flex items-center gap-1 text-xs text-faint">
+            <MapPin size={12} /> {campo.localidad} · {campo.hectareas} ha
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 divide-x divide-line border-t border-line">
+        <Kpi label="Repuesto" value={`${Math.round(d.balance.reposicionPct)}%`} tone={d.balance.reposicionPct < 50 ? "text-red" : "text-ink"} />
+        <Kpi label="A reponer" value={`${fmtUsd(d.balance.usdHa, 1)}/ha`} />
+        <Kpi label="Pérdida del lote" value={fmtUsd(d.balance.usdTotal)} tone="text-red" />
+      </div>
+      <button onClick={() => onVerTablero(campoId)} className="flex w-full items-center justify-between border-t border-line bg-subtle px-4 py-2.5 text-[13px] font-medium text-brand hover:bg-brand-soft">
+        <span className="flex items-center gap-2">
+          <LayoutDashboard size={15} /> Ver en el visualizador
+        </span>
+        <ArrowRight size={15} />
+      </button>
+    </div>
+  );
+}
+
+function Kpi({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="px-4 py-3">
+      <p className="text-[11px] text-faint">{label}</p>
+      <p className={cx("mt-0.5 text-[17px] font-semibold tracking-tight", tone)}>{value}</p>
+    </div>
+  );
+}
+
+function Simulacion({ tarjeta, onVerTablero }: { tarjeta: Extract<Tarjeta, { tipo: "simulacion" }> } & Acciones) {
+  const campo = getCampo(tarjeta.campoId);
+  const d = diagnosticar(campo);
+  const sim = simularContrato(campo.campania, campo.hectareas, campo.factores, tarjeta.variables);
+  const v = tarjeta.variables;
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-4">
+      <p className="text-xs font-medium text-faint">Simulación · {campo.nombre}</p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Badge tone="brand">Reponer {v.reposicionExigidaPct}% de P y S</Badge>
+        {v.rotacionGraminea && <Badge tone="brand">Gramínea cada 2 campañas</Badge>}
+        {v.coberturaInvierno && <Badge tone="brand">Cobertura de invierno</Badge>}
+        <Badge tone="neutral">{v.plazoCampanias} campañas</Badge>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-green-soft p-3">
+          <p className="text-[11px] text-green">Recuperás en el contrato</p>
+          <p className="text-xl font-semibold tracking-tight text-green">{fmtUsd(sim.usdRecuperadosContrato)}</p>
+          <p className="text-[11px] text-green/80">{fmtUsd(sim.usdHaRecuperados, 1)}/ha por campaña</p>
+        </div>
+        <div className="rounded-xl bg-subtle p-3">
+          <p className="text-[11px] text-faint">Puntaje del suelo</p>
+          <p className="text-xl font-semibold tracking-tight">
+            <span className={SEMAFORO_STYLE[d.semaforo].text}>{d.puntaje}</span>
+            <span className="mx-1.5 text-faint">→</span>
+            <span className={SEMAFORO_STYLE[sim.semaforo].text}>{sim.puntajeProyectado}</span>
+          </p>
+          <p className="text-[11px] text-faint">proyectado</p>
+        </div>
+      </div>
+      <button onClick={() => onVerTablero(tarjeta.campoId)} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline">
+        Ajustar variables en el visualizador <ArrowRight size={14} />
+      </button>
+    </div>
+  );
+}
+
+function Anexo({ campoId }: { campoId: string }) {
+  const campo = getCampo(campoId);
+  const d = diagnosticar(campo);
+  const p = d.balance.lineas.find((l) => l.nutriente === "P")!;
+  const clausulas = [
+    ["Primera · Línea base", `Extracción de ${fmtNum(p.extraidoKgHa)} kg P/ha en la campaña ${campo.campaniaActual}; puntaje de suelo ${d.puntaje}/100.`],
+    ["Segunda · Reposición mínima", `Reponer al menos el 80% del P y S extraídos o ajustar el canon en ${fmtUsd(d.balance.usdHa, 1)}/ha.`],
+    ["Tercera · Rotación y cobertura", `Una gramínea cada dos campañas y cobertura invernal con NDVI ≥ 0,40.`],
+  ];
+  return (
+    <div className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+      <div className="flex h-[132px] w-[100px] shrink-0 flex-col gap-1.5 rounded-md border border-line bg-subtle p-2.5 shadow-sm">
+        <div className="h-1.5 w-10 rounded bg-ink/70" />
+        {Array.from({ length: 9 }).map((_, i) => (
+          <div key={i} className="h-1 rounded bg-line-strong" style={{ width: `${60 + ((i * 17) % 35)}%` }} />
+        ))}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <FileText size={16} className="text-brand" />
+          <span className="font-semibold">Anexo de custodia de suelo · {campo.nombre}</span>
+        </div>
+        <ul className="mt-2 space-y-1.5">
+          {clausulas.map(([t, x]) => (
+            <li key={t} className="text-[13px] leading-snug">
+              <span className="font-medium">{t}.</span> <span className="text-muted">{x}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[11px] text-faint">Borrador. La descarga en PDF llega en el próximo hito.</p>
+      </div>
+    </div>
+  );
+}
+
+function FichaMini({ campoId, onVerFicha }: { campoId: string } & Acciones) {
+  const campo = getCampo(campoId);
+  const a = getArrendatario(campo.arrendatarioId);
+  return (
+    <button onClick={() => onVerFicha(campoId)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left hover:border-line-strong">
+      <div className="h-12 w-16 overflow-hidden rounded-lg">
+        <LoteSilueta campo={campo} className="h-full w-full" />
+      </div>
+      <div className="flex-1">
+        <p className="text-sm font-semibold">{a.nombre}</p>
+        <p className="flex items-center gap-1 text-xs text-faint">
+          <WavesHorizontal size={12} /> Alquila {campo.nombre} · puntaje {a.puntaje}/100
+        </p>
+      </div>
+      <ArrowRight size={16} className="text-faint" />
+    </button>
+  );
+}

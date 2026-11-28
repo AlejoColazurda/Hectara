@@ -1,26 +1,77 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Tokens de SueloSeguro (mismos valores que las variables del archivo de Figma) */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-canvas: #f5f4ee;
+  --color-surface: #ffffff;
+  --color-subtle: #faf9f5;
+  --color-line: #e4e1d6;
+  --color-line-strong: #cfcbbd;
+
+  --color-ink: #18201a;
+  --color-muted: #5f675f;
+  --color-faint: #8a8f86;
+
+  --color-brand: #1e4d33;
+  --color-brand-hover: #163b27;
+  --color-brand-soft: #e6efe8;
+  --color-accent: #b7862b;
+  --color-accent-soft: #f6eedc;
+
+  --color-red: #b93a2b;
+  --color-red-soft: #f9e7e4;
+  --color-amber: #b87a0b;
+  --color-amber-soft: #fbf0d9;
+  --color-green: #2e7d4a;
+  --color-green-soft: #e3f1e7;
+  --color-water: #2b6cb0;
+  --color-water-soft: #e4eef8;
+
+  --color-sidebar: #efede5;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+.animate-sheet-in {
+  animation: sheet-in 0.22s ease-out;
+}
+
+@keyframes fade-up {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.25s ease-out both;
 }
