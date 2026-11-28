@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, MessageSquarePlus } from "lucide-react";
+import { medirSuelo } from "@/lib/sueloPixeles";
 import HectaraThinking from "./HectaraThinking";
 import { useEffect, useRef, useState } from "react";
 import { campos, construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
@@ -179,11 +180,13 @@ export default function AppShell() {
 
     let r: Omit<Mensaje, "id" | "rol">;
     try {
+      // Foto adjunta: se mide la cobertura en el navegador (instantáneo) para que la IA cite números reales.
+      const medicionFoto = imagen ? await medirSuelo(imagen.dataUrl) : null;
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // La imagen viaja solo en el último mensaje; los campos creados viajan para que la IA los conozca.
-        body: JSON.stringify({ campoActivoId: campoConsulta, campoIds: camposConsulta, imagen: imagen?.dataUrl, creados, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
+        body: JSON.stringify({ campoActivoId: campoConsulta, campoIds: camposConsulta, imagen: imagen?.dataUrl, medicionFoto, creados, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       r = await res.json();
