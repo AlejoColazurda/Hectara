@@ -1,6 +1,7 @@
-import { ChevronDown, Clock, FileText, Gauge, MapPin, ShieldCheck, SlidersHorizontal, TrendingDown, WavesHorizontal } from "lucide-react";
+import { ChevronDown, Clock, FileText, Gauge, LayoutDashboard, MapPin, MessageSquare, Plus, ShieldCheck, SlidersHorizontal, TrendingDown, WavesHorizontal } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { campos, conversaciones, getArrendatario, propietaria } from "@/data/campos";
+import { campos, contratos, getArrendatario, getCampo, propietaria } from "@/data/campos";
+import { hace, type Chat } from "@/lib/almacen";
 import { fmtUsd } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 import type { Mensaje } from "@/lib/respuestas";
@@ -16,6 +17,12 @@ interface Props {
   onEnviar: (texto: string, imagen?: ImagenAdjunta) => void;
   onVerTablero: (campoId: string) => void;
   onVerFicha: (campoId: string) => void;
+  campoVista: string | null;
+  chats: Chat[];
+  onAbrirChat: (id: string) => void;
+  onAbrirCampo: (id: string) => void;
+  onCrearCampo: () => void;
+  ahora: number | null; // hora actual, se lee al montar (null durante el pre-render)
 }
 
 const SUGERENCIAS = [
@@ -25,13 +32,17 @@ const SUGERENCIAS = [
   { icon: <FileText size={15} />, texto: "Armá el anexo para el próximo contrato" },
 ];
 
-export default function ChatView({ mensajes, pensando, campoActivo, onCampo, onEnviar, onVerTablero, onVerFicha }: Props) {
+export default function ChatView(props: Props) {
+  const { mensajes, pensando, campoActivo, onCampo, onEnviar, onVerTablero, onVerFicha, campoVista, chats, onAbrirChat, onAbrirCampo, onCrearCampo, ahora } = props;
   const finRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [mensajes.length, pensando]);
 
+  if (mensajes.length === 0 && campoVista) return <InicioCampo {...props} campoId={campoVista} />;
+
   if (mensajes.length === 0) {
+    const recientes = [...chats].sort((a, b) => b.creado - a.creado).slice(0, 3);
     const perdidaTotal = campos.reduce((s, c) => s + diagnosticar(c).balance.usdTotal, 0);
     return (
       <div className="h-full overflow-y-auto">
@@ -75,11 +86,12 @@ export default function ChatView({ mensajes, pensando, campoActivo, onCampo, onE
           <div className="mt-12 w-full">
             <SectionLabel>Conversaciones recientes</SectionLabel>
             <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {conversaciones.slice(0, 3).map((c) => (
-                <button key={c.id} onClick={() => onEnviar(c.titulo)} className="rounded-xl border border-line bg-surface p-3 text-left hover:border-line-strong">
+              {recientes.map((c) => (
+                <button key={c.id} onClick={() => onAbrirChat(c.id)} className="rounded-xl border border-line bg-surface p-3 text-left hover:border-line-strong">
                   <p className="truncate text-[13.5px] font-medium">{c.titulo}</p>
                   <p className="mt-1 flex items-center gap-1 text-xs text-faint">
-                    <Clock size={11} /> {c.hace}
+                    <Clock size={11} /> {c.campoId ? getCampo(c.campoId).nombre + " · " : ""}
+                    {(ahora ? hace(c.creado, ahora) : "")}
                   </p>
                 </button>
               ))}
@@ -92,7 +104,7 @@ export default function ChatView({ mensajes, pensando, campoActivo, onCampo, onE
           </a>
         </section>
 
-        <TusCampos onVerFicha={onVerFicha} onVerTablero={onVerTablero} />
+        <TusCampos onVerFicha={onVerFicha} onVerTablero={onVerTablero} onAbrirCampo={onAbrirCampo} onCrearCampo={onCrearCampo} />
       </div>
     );
   }
@@ -170,7 +182,7 @@ function RichText({ texto }: { texto: string }) {
   );
 }
 
-function TusCampos({ onVerFicha, onVerTablero }: { onVerFicha: (id: string) => void; onVerTablero: (id: string) => void }) {
+function TusCampos({ onVerFicha, onVerTablero, onAbrirCampo, onCrearCampo }: { onVerFicha: (id: string) => void; onVerTablero: (id: string) => void; onAbrirCampo: (id: string) => void; onCrearCampo: () => void }) {
   return (
     <section id="tus-campos" className="border-t border-line bg-surface/60">
       <div className="mx-auto max-w-[1040px] px-6 py-12">
@@ -179,7 +191,7 @@ function TusCampos({ onVerFicha, onVerTablero }: { onVerFicha: (id: string) => v
             <SectionLabel>Tus campos</SectionLabel>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight">{campos.length} lotes alquilados · {campos.reduce((s, c) => s + c.hectareas, 0)} ha</h2>
           </div>
-          <p className="text-sm text-faint">Tocá un campo para ver quién lo alquila</p>
+          <p className="text-sm text-faint">Tocá un campo para abrirlo con sus chats e información</p>
         </div>
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
           {campos.map((c) => {
@@ -188,7 +200,7 @@ function TusCampos({ onVerFicha, onVerTablero }: { onVerFicha: (id: string) => v
             const s = SEMAFORO_STYLE[d.semaforo];
             return (
               <div key={c.id} className="group overflow-hidden rounded-2xl border border-line bg-surface transition-shadow hover:shadow-[0_6px_24px_rgba(24,32,26,0.08)]">
-                <button onClick={() => onVerFicha(c.id)} className="block w-full text-left">
+                <button onClick={() => onAbrirCampo(c.id)} className="block w-full text-left">
                   <div className="relative h-32">
                     <LoteSilueta campo={c} className="h-full w-full" />
                     <span className={cx("absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold", s.bg, s.text)}>
@@ -218,15 +230,151 @@ function TusCampos({ onVerFicha, onVerTablero }: { onVerFicha: (id: string) => v
                     </div>
                   </div>
                 </button>
-                <button onClick={() => onVerTablero(c.id)} className="w-full border-t border-line px-4 py-2.5 text-left text-[13px] font-medium text-brand hover:bg-brand-soft">
-                  Ver en el visualizador
-                </button>
+                <div className="grid grid-cols-2 divide-x divide-line border-t border-line text-[13px] font-medium">
+                  <button onClick={() => onVerFicha(c.id)} className="px-4 py-2.5 text-left text-muted hover:bg-subtle">
+                    Ficha del arrendatario
+                  </button>
+                  <button onClick={() => onVerTablero(c.id)} className="px-4 py-2.5 text-left text-brand hover:bg-brand-soft">
+                    Visualizador
+                  </button>
+                </div>
               </div>
             );
           })}
+          <button onClick={onCrearCampo} className="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line-strong text-muted hover:border-brand/50 hover:text-brand">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-subtle">
+              <Plus size={20} />
+            </span>
+            <span className="text-sm font-medium">Agregar un campo</span>
+            <span className="max-w-[200px] text-center text-xs text-faint">Cargá superficie, última campaña y arrendatario</span>
+          </button>
         </div>
         <p className="mt-6 text-xs text-faint">Fuente de cobertura: NDVI mensual Sentinel-2 (datos de ejemplo para la demo).</p>
       </div>
     </section>
+  );
+}
+
+// Inicio de un campo (como un "proyecto"): se pregunta sobre ese lote y abajo se ve
+// su información y los chats que lo tienen.
+function InicioCampo({ campoId, chats, onEnviar, onCampo, onVerFicha, onVerTablero, onAbrirChat, ahora }: Props & { campoId: string }) {
+  const campo = getCampo(campoId);
+  const a = getArrendatario(campo.arrendatarioId);
+  const contrato = contratos.find((k) => k.campoId === campoId);
+  const d = diagnosticar(campo);
+  const s = SEMAFORO_STYLE[d.semaforo];
+  const propios = chats.filter((c) => c.campoId === campoId).sort((x, y) => y.creado - x.creado);
+  const sugerencias = [
+    { icon: <TrendingDown size={15} />, texto: `¿Cuánto perdió ${campo.nombre} esta campaña?` },
+    { icon: <SlidersHorizontal size={15} />, texto: `¿Qué pasa si exijo reponer el 80% en ${campo.nombre}?` },
+    { icon: <Gauge size={15} />, texto: `Ver la ficha de ${a.nombre}` },
+    { icon: <FileText size={15} />, texto: `Armá el anexo para ${campo.nombre}` },
+  ];
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <section className="mx-auto flex max-w-[760px] flex-col items-center px-6 pb-10 pt-10 sm:pt-16">
+        <div className="mb-4 h-16 w-24 overflow-hidden rounded-xl border border-line shadow-sm">
+          <LoteSilueta campo={campo} className="h-full w-full" />
+        </div>
+        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
+          <MapPin size={12} className="text-brand" /> Campo
+        </p>
+        <h1 className="mt-1 text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[32px]">¿Qué querés saber de {campo.nombre}?</h1>
+        <p className="mt-2 text-center text-[14px] text-muted">
+          {campo.hectareas} ha · {campo.localidad} · lo alquila {a.nombre}
+        </p>
+
+        <Composer onEnviar={onEnviar} campoActivo={campoId} onCampo={onCampo} className="mt-6" autoFocus />
+
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {sugerencias.map((x) => (
+            <button
+              key={x.texto}
+              onClick={() => onEnviar(x.texto)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink/85 hover:border-brand/40 hover:text-brand"
+            >
+              <span className="text-muted">{x.icon}</span>
+              {x.texto}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-line bg-surface/60">
+        <div className="mx-auto grid max-w-[1040px] grid-cols-1 gap-6 px-6 py-10 lg:grid-cols-[1.4fr_1fr]">
+          <div className="space-y-4">
+            <SectionLabel>Información del campo</SectionLabel>
+            <div className={cx("flex flex-wrap items-center gap-4 rounded-2xl border bg-surface p-5", s.ring)}>
+              <div className="flex items-center gap-3">
+                <span className={cx("rounded-full px-3 py-1 text-sm font-semibold", s.bg, s.text)}>
+                  {d.puntaje}/100 · {s.label}
+                </span>
+                <span className="text-xs text-faint">{campo.rotacion}</span>
+              </div>
+              <div className="grid w-full grid-cols-3 gap-3">
+                <Dato k="Repuesto" v={`${Math.round(d.balance.reposicionPct)}%`} tono={d.balance.reposicionPct < 50 ? "text-red" : undefined} />
+                <Dato k="A reponer" v={`${fmtUsd(d.balance.usdHa, 1)}/ha`} />
+                <Dato k="Pérdida del lote" v={fmtUsd(d.balance.usdTotal)} tono="text-red" />
+              </div>
+              <div className="flex w-full flex-wrap gap-1.5">
+                <Badge>
+                  {campo.campania.cultivo} · {campo.campania.rindeTnHa.toLocaleString("es-AR")} t/ha
+                </Badge>
+                <Badge tone={campo.riesgoArroyo === "Alto" ? "red" : campo.riesgoArroyo === "Medio" ? "amber" : "green"} icon={<WavesHorizontal size={12} />}>
+                  Arroyo: {campo.riesgoArroyo}
+                </Badge>
+                <Badge>{12 - d.mesesSinCobertura} de 12 meses con cobertura</Badge>
+              </div>
+              <button onClick={() => onVerTablero(campoId)} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline">
+                <LayoutDashboard size={14} /> Ver todo en el visualizador
+              </button>
+            </div>
+
+            <button onClick={() => onVerFicha(campoId)} className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-left hover:border-line-strong">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-sm font-semibold text-brand">
+                {a.nombre.split(" ").slice(0, 2).map((w) => w[0]).join("")}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{a.nombre}</span>
+                <span className="block text-xs text-faint">
+                  Arrendatario · {a.puntaje} pts
+                  {contrato ? ` · ${contrato.precioQqHa} qq/ha · vence ${contrato.vencimiento}` : ""}
+                </span>
+              </span>
+              <span className="text-xs font-medium text-brand">Ver ficha</span>
+            </button>
+          </div>
+
+          <div>
+            <SectionLabel>Chats de este campo</SectionLabel>
+            <div className="mt-3 space-y-2">
+              {propios.length === 0 && <p className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-faint">Todavía no hay chats. Lo que preguntes arriba se guarda acá.</p>}
+              {propios.map((c) => (
+                <button key={c.id} onClick={() => onAbrirChat(c.id)} className="flex w-full items-start gap-2.5 rounded-xl border border-line bg-surface p-3 text-left hover:border-line-strong">
+                  <MessageSquare size={15} className="mt-0.5 shrink-0 text-faint" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13.5px] font-medium">{c.titulo}</span>
+                    <span className="block text-xs text-faint">
+                      {(ahora ? hace(c.creado, ahora) : "")}
+                      {c.mensajes.length ? ` · ${c.mensajes.length} mensajes` : ""}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Dato({ k, v, tono }: { k: string; v: string; tono?: string }) {
+  return (
+    <div className="rounded-xl bg-subtle px-3 py-2">
+      <p className="text-[11px] text-faint">{k}</p>
+      <p className={cx("text-[15px] font-semibold tracking-tight", tono)}>{v}</p>
+    </div>
   );
 }

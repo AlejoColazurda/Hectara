@@ -1,6 +1,6 @@
-import { campos, getArrendatario, propietaria } from "@/data/campos";
-import { TOOLS, ejecutarHerramienta } from "@/lib/herramientas";
-import { responder, sugerenciasPara, type Tarjeta } from "@/lib/respuestas";
+import { arrendatarios, campos, contratos, propietaria, type CamposCreados } from "@/data/campos";
+import { construirTools, ejecutarHerramienta } from "@/lib/herramientas";
+import { responder, sugerenciasPara, type Catalogo, type Tarjeta } from "@/lib/respuestas";
 
 // Meta Model API (dev.meta.ai), formato compatible con OpenAI Chat Completions.
 const API_URL = process.env.META_API_URL ?? "https://api.meta.ai/v1/chat/completions";
@@ -12,6 +12,7 @@ interface Entrada {
   mensajes: { rol: "usuario" | "asistente"; texto: string }[];
   campoActivoId?: string;
   imagen?: string; // data URL (jpeg/png) de una planilla o factura, solo para el último mensaje
+  creados?: Partial<CamposCreados>; // campos que la dueña creó en su navegador
 }
 
 type ParteContenido = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -26,9 +27,9 @@ interface ToolCall {
   function: { name: string; arguments: string };
 }
 
-function systemPrompt(campoActivoId: string) {
-  const lista = campos
-    .map((c) => `- ${c.nombre} (id ${c.id}): ${c.hectareas} ha en ${c.localidad}, lo alquila ${getArrendatario(c.arrendatarioId).nombre}`)
+function systemPrompt(campoActivoId: string, cat: Catalogo) {
+  const lista = cat.campos
+    .map((c) => `- ${c.nombre} (id ${c.id}): ${c.hectareas} ha en ${c.localidad}, lo alquila ${cat.arrendatarios.find((a) => a.id === c.arrendatarioId)?.nombre ?? "sin datos"}`)
     .join("\n");
   return `Sos el asistente de Hectara, una herramienta para dueños de campo (arrendadores) en Argentina que alquilan su tierra.
 
@@ -61,7 +62,7 @@ Reglas:
 const MODELOS = [...new Set([MODEL, "muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1"])];
 let modeloQueFunciona: string | undefined;
 
-async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal) {
+async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal, tools: ReturnType<typeof construirTools>) {
   const candidatos = modeloQueFunciona ? [modeloQueFunciona] : MODELOS;
   let ultimoError = "";
   for (const model of candidatos) {
@@ -70,7 +71,7 @@ async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal) {
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       // Es un modelo que razona: el razonamiento consume tokens del mismo límite,
       // así que dejamos margen y pedimos esfuerzo bajo para que responda rápido.
-      body: JSON.stringify({ model, messages, tools: TOOLS, max_tokens: 2500, reasoning_effort: "low", temperature: 0.3 }),
+      body: JSON.stringify({ model, messages, tools, max_tokens: 2500, reasoning_effort: "low", temperature: 0.3 }),
       signal,
     });
     if (res.status === 404) {
@@ -94,11 +95,21 @@ export async function POST(req: Request) {
     return Response.json({ error: "JSON inválido" }, { status: 400 });
   }
   if (!Array.isArray(body.mensajes) || body.mensajes.length === 0) return Response.json({ error: "Faltan mensajes" }, { status: 400 });
-  const campoActivoId = body.campoActivoId ?? "el-ombu";
+  // Catálogo de esta consulta: los campos de ejemplo + los que la dueña creó en su navegador.
+  // No se guarda en el servidor, así los datos de una persona no se mezclan con los de otra.
+  const lista = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === "object" && typeof (x as { id?: unknown }).id === "string") as T[]) : []);
+  const extraCampos = lista<Catalogo["campos"][number]>(body.creados?.campos).filter((c) => Array.isArray(c.ndviHistory) && c.campania && c.factores);
+  const cat: Catalogo = {
+    campos: [...campos, ...extraCampos.filter((c) => !campos.some((b) => b.id === c.id))],
+    arrendatarios: [...arrendatarios, ...lista<Catalogo["arrendatarios"][number]>(body.creados?.arrendatarios)],
+    contratos: [...contratos, ...lista<Catalogo["contratos"][number]>(body.creados?.contratos)],
+  };
+  const tools = construirTools(cat.campos.map((c) => c.id));
+  const campoActivoId = cat.campos.some((c) => c.id === body.campoActivoId) ? body.campoActivoId! : "el-ombu";
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
     console.warn(`[api/chat] usando respaldo: ${motivo}`);
-    return Response.json({ ...responder(ultimo, campoActivoId), fuente: "respaldo", isFallback: true });
+    return Response.json({ ...responder(ultimo, campoActivoId, cat), fuente: "respaldo", isFallback: true });
   };
 
   const key = process.env.META_API_KEY;
@@ -108,7 +119,7 @@ export async function POST(req: Request) {
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const messages: MsgLLM[] = [
-      { role: "system", content: systemPrompt(campoActivoId) },
+      { role: "system", content: systemPrompt(campoActivoId, cat) },
       ...body.mensajes.slice(-10).map((m): MsgLLM => (m.rol === "usuario" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto })),
     ];
     const ultimoMsg = messages[messages.length - 1];
@@ -121,7 +132,7 @@ export async function POST(req: Request) {
 
     let tarjeta: Tarjeta | undefined;
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
-      const msg = await llamarLLM(messages, key, ctrl.signal);
+      const msg = await llamarLLM(messages, key, ctrl.signal, tools);
       if (!msg) throw new Error("respuesta vacía");
 
       if (msg.tool_calls?.length) {
@@ -133,7 +144,7 @@ export async function POST(req: Request) {
           } catch {
             /* argumentos inválidos: la herramienta usa valores por defecto */
           }
-          const r = ejecutarHerramienta(tc.function.name, args);
+          const r = ejecutarHerramienta(tc.function.name, args, cat, campoActivoId);
           if (r.tarjeta) tarjeta = r.tarjeta;
           messages.push({ role: "tool", tool_call_id: tc.id, content: JSON.stringify(r.datos) });
         }
@@ -145,7 +156,7 @@ export async function POST(req: Request) {
       return Response.json({
         texto,
         tarjeta,
-        sugerencias: sugerenciasPara(tarjeta, tarjeta?.campoId ?? campoActivoId),
+        sugerencias: sugerenciasPara(tarjeta, tarjeta?.campoId ?? campoActivoId, cat),
         fuente: "ia",
         isFallback: false,
       });

@@ -2,10 +2,13 @@
 
 import { Menu, MessageSquarePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
+import { VACIO, cargar, chatsDeEjemplo, guardar, type Chat } from "@/lib/almacen";
 import { responder, type Mensaje } from "@/lib/respuestas";
 import ChatView from "./ChatView";
 import type { ImagenAdjunta } from "./Composer";
 import FichaArrendatario from "./FichaArrendatario";
+import NuevoCampo from "./NuevoCampo";
 import { ContratosView, ScoringView } from "./Secciones";
 import Sidebar, { type Seccion } from "./Sidebar";
 import Visualizador from "./Visualizador";
@@ -18,24 +21,68 @@ export default function AppShell() {
   const [vista, setVista] = useState<Vista>("chat");
   const [sidebarCerrado, setSidebarCerrado] = useState(false);
   const [menuMovil, setMenuMovil] = useState(false);
-  const [mensajes, setMensajes] = useState<Mensaje[]>([]);
+  const [chats, setChats] = useState<Chat[]>(() => chatsDeEjemplo());
+  const [chatActivoId, setChatActivoId] = useState<string | null>(null);
+  const [campoVista, setCampoVista] = useState<string | null>(null); // campo abierto como "proyecto"
+  const [creados, setCreados] = useState<CamposCreados>(VACIO);
+  const [cargado, setCargado] = useState(false);
+  const [ahora, setAhora] = useState<number | null>(null);
+  const [creandoCampo, setCreandoCampo] = useState(false);
   const [pensando, setPensando] = useState(false);
   const [campoActivo, setCampoActivo] = useState("el-ombu");
   const [fichaCampo, setFichaCampo] = useState<string | null>(null);
   const idRef = useRef(0);
-  const nuevoId = () => String(++idRef.current);
+  const nuevoId = (p = "m") => `${p}-${Date.now().toString(36)}-${++idRef.current}`;
 
-  const mensajesRef = useRef<Mensaje[]>([]);
+  // Los handlers async leen siempre el estado más reciente.
+  const chatsRef = useRef<Chat[]>(chats);
   useEffect(() => {
-    mensajesRef.current = mensajes;
-  }, [mensajes]);
+    chatsRef.current = chats;
+  }, [chats]);
 
-  const enviar = async (texto: string, imagen?: ImagenAdjunta) => {
+  // Al abrir: recupera chats y campos creados de este navegador.
+  useEffect(() => {
+    const g = cargar();
+    if (g) {
+      registrarCreados(g.creados);
+      /* eslint-disable react-hooks/set-state-in-effect -- se lee localStorage después de montar para no desincronizar el HTML del servidor */
+      setCreados(g.creados);
+      setChats(g.chats);
+    } else {
+      setChats(chatsDeEjemplo(Date.now()));
+    }
+    setCargado(true);
+    setAhora(Date.now());
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  useEffect(() => {
+    if (cargado) guardar({ chats, creados });
+  }, [chats, creados, cargado]);
+
+  const mensajes = chats.find((c) => c.id === chatActivoId)?.mensajes ?? [];
+
+  const agregarMensaje = (chatId: string, m: Mensaje) => setChats((cs) => cs.map((c) => (c.id === chatId ? { ...c, mensajes: [...c.mensajes, m] } : c)));
+
+  const enviar = async (texto: string, imagen?: ImagenAdjunta, chatIdForzado?: string) => {
     setSeccion("chat");
     setVista("chat");
     setFichaCampo(null);
-    const historial: Mensaje[] = [...mensajesRef.current, { id: nuevoId(), rol: "usuario", texto, imagen: imagen?.dataUrl }];
-    setMensajes(historial);
+    setMenuMovil(false);
+
+    // Si no hay chat abierto, se crea: dentro del campo abierto o como chat suelto.
+    let chat = chatsRef.current.find((c) => c.id === (chatIdForzado ?? chatActivoId));
+    if (!chat) {
+      chat = { id: nuevoId("chat"), titulo: texto.length > 70 ? texto.slice(0, 67) + "…" : texto, campoId: campoVista ?? undefined, creado: Date.now(), mensajes: [] };
+      const nuevo = chat;
+      setChats((cs) => [nuevo, ...cs]);
+    }
+    const chatId = chat.id;
+    setChatActivoId(chatId);
+    const campoConsulta = chat.campoId ?? campoActivo;
+
+    const msgUsuario: Mensaje = { id: nuevoId(), rol: "usuario", texto, imagen: imagen?.dataUrl };
+    const historial = [...chat.mensajes, msgUsuario];
+    agregarMensaje(chatId, msgUsuario);
     setPensando(true);
 
     let r: Omit<Mensaje, "id" | "rol">;
@@ -43,21 +90,64 @@ export default function AppShell() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // La imagen viaja solo en el último mensaje, para no reenviar fotos viejas.
-        body: JSON.stringify({ campoActivoId: campoActivo, imagen: imagen?.dataUrl, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
+        // La imagen viaja solo en el último mensaje; los campos creados viajan para que la IA los conozca.
+        body: JSON.stringify({ campoActivoId: campoConsulta, imagen: imagen?.dataUrl, creados, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       r = await res.json();
     } catch {
       // Sin red o servidor caído: respuesta local con los mismos números del motor.
-      r = { ...responder(texto, campoActivo), fuente: "respaldo" };
+      r = { ...responder(texto, campoConsulta), fuente: "respaldo" };
     }
 
-    const campoId = r.tarjeta?.campoId ?? campoActivo;
+    const campoId = r.tarjeta?.campoId ?? campoConsulta;
     setCampoActivo(campoId);
-    setMensajes((m) => [...m, { id: nuevoId(), rol: "asistente", ...r }]);
+    agregarMensaje(chatId, { id: nuevoId(), rol: "asistente", ...r });
     setPensando(false);
     if (r.tarjeta?.tipo === "ficha") setFichaCampo(campoId);
+  };
+
+  const irAlChat = () => {
+    setSeccion("chat");
+    setVista("chat");
+    setFichaCampo(null);
+    setMenuMovil(false);
+  };
+
+  const abrirCampo = (id: string) => {
+    setCampoVista(id);
+    setCampoActivo(id);
+    setChatActivoId(null);
+    irAlChat();
+  };
+
+  const abrirChat = (id: string) => {
+    const chat = chatsRef.current.find((c) => c.id === id);
+    if (!chat) return;
+    setChatActivoId(id);
+    setCampoVista(chat.campoId ?? null);
+    if (chat.campoId) setCampoActivo(chat.campoId);
+    irAlChat();
+    // Chats de ejemplo: todavía no tienen respuesta, se hace la pregunta del título.
+    if (chat.mensajes.length === 0) enviar(chat.titulo, undefined, id);
+  };
+
+  const nuevoChat = () => {
+    setChatActivoId(null);
+    setCampoVista(null);
+    irAlChat();
+  };
+
+  const crearCampo = (f: NuevoCampoInput) => {
+    const nuevos = construirCampo(f);
+    registrarCreados(nuevos);
+    setCreados((c) => ({
+      campos: [...c.campos, ...nuevos.campos],
+      arrendatarios: [...c.arrendatarios, ...nuevos.arrendatarios],
+      contratos: [...c.contratos, ...nuevos.contratos],
+    }));
+    setCreandoCampo(false);
+    abrirCampo(nuevos.campos[0].id);
   };
 
   const verTablero = (campoId: string) => {
@@ -67,11 +157,7 @@ export default function AppShell() {
     setFichaCampo(null);
   };
 
-  const nuevoChat = () => {
-    setMensajes([]);
-    setSeccion("chat");
-    setVista("chat");
-  };
+  const titulo = chatActivoId ? chats.find((c) => c.id === chatActivoId)?.titulo : campoVista ? getCampo(campoVista).nombre : null;
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -82,15 +168,15 @@ export default function AppShell() {
           if (s === "chat") setVista("chat");
           setMenuMovil(false);
         }}
-        onNuevoChat={() => {
-          nuevoChat();
+        onNuevoChat={nuevoChat}
+        chats={chats}
+        chatActivoId={chatActivoId}
+        campoVista={campoVista}
+        onAbrirCampo={abrirCampo}
+        onAbrirChat={abrirChat}
+        onCrearCampo={() => {
+          setCreandoCampo(true);
           setMenuMovil(false);
-        }}
-        onAbrirConversacion={(titulo, campoId) => {
-          if (campoId) setCampoActivo(campoId);
-          setMensajes([]);
-          setMenuMovil(false);
-          enviar(titulo);
         }}
         collapsed={sidebarCerrado}
         onToggle={() => setSidebarCerrado((c) => !c)}
@@ -103,6 +189,12 @@ export default function AppShell() {
           <button aria-label="Abrir menú" onClick={() => setMenuMovil(true)} className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-subtle md:hidden">
             <Menu size={20} />
           </button>
+          {seccion === "chat" && titulo && (
+            <span className="absolute left-4 hidden max-w-[28%] truncate text-[13px] text-muted lg:block" title={titulo}>
+              {campoVista && chatActivoId ? `${getCampo(campoVista).nombre} / ` : ""}
+              {titulo}
+            </span>
+          )}
           {seccion === "chat" ? (
             <div className="flex rounded-xl border border-line bg-surface p-1 text-[13.5px]">
               {(["chat", "visualizador"] as Vista[]).map((v) => (
@@ -128,18 +220,25 @@ export default function AppShell() {
               pensando={pensando}
               campoActivo={campoActivo}
               onCampo={setCampoActivo}
-              onEnviar={enviar}
+              onEnviar={(t, img) => enviar(t, img)}
               onVerTablero={verTablero}
               onVerFicha={setFichaCampo}
+              campoVista={campoVista}
+              chats={chats}
+              onAbrirChat={abrirChat}
+              onAbrirCampo={abrirCampo}
+              onCrearCampo={() => setCreandoCampo(true)}
+              ahora={ahora}
             />
           )}
           {seccion === "chat" && vista === "visualizador" && (
-            <Visualizador campoId={campoActivo} onCampo={setCampoActivo} onIrAlChat={() => setVista("chat")} onPreguntar={enviar} />
+            <Visualizador campoId={campoActivo} onCampo={setCampoActivo} onIrAlChat={() => setVista("chat")} onPreguntar={(t) => enviar(t)} />
           )}
         </div>
       </main>
 
-      {fichaCampo && <FichaArrendatario campoId={fichaCampo} onCerrar={() => setFichaCampo(null)} onVerTablero={verTablero} onPreguntar={enviar} />}
+      {fichaCampo && <FichaArrendatario campoId={fichaCampo} onCerrar={() => setFichaCampo(null)} onVerTablero={verTablero} onPreguntar={(t) => enviar(t)} />}
+      {creandoCampo && <NuevoCampo onCrear={crearCampo} onCerrar={() => setCreandoCampo(false)} />}
     </div>
   );
 }

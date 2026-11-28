@@ -219,5 +219,109 @@ export const conversaciones: Conversacion[] = [
   { id: "6", titulo: "Penalidad en quintales a precio pizarra", hace: "Hace 12 d" },
 ];
 
-export const getCampo = (id: string) => campos.find((c) => c.id === id)!;
-export const getArrendatario = (id: string) => arrendatarios.find((a) => a.id === id)!;
+export const getCampo = (id: string) => campos.find((c) => c.id === id) ?? campos[0];
+export const getArrendatario = (id: string) => arrendatarios.find((a) => a.id === id) ?? arrendatarios[0];
+
+// ---------- Campos creados por el usuario ----------
+// Las listas de arriba funcionan como registro vivo: en el navegador se les suman los
+// campos creados (guardados en localStorage) y todos los componentes los ven igual.
+
+export interface CamposCreados {
+  campos: Campo[];
+  arrendatarios: Arrendatario[];
+  contratos: Contrato[];
+}
+
+export const IDS_BASE = new Set(campos.map((c) => c.id));
+
+export function registrarCreados(extra: CamposCreados) {
+  for (const a of extra.arrendatarios) if (!arrendatarios.some((x) => x.id === a.id)) arrendatarios.push(a);
+  for (const c of extra.campos) if (!campos.some((x) => x.id === c.id)) campos.push(c);
+  for (const k of extra.contratos) if (!contratos.some((x) => x.id === k.id)) contratos.push(k);
+}
+
+export const PATRONES_NDVI = { monocultivo: sojaSobreSoja, rotacion, mixto };
+
+export interface NuevoCampoInput {
+  nombre: string;
+  localidad: string;
+  hectareas: number;
+  riesgoArroyo: Campo["riesgoArroyo"];
+  cultivo: Campania["cultivo"];
+  rindeTnHa: number;
+  reposicionPct: number; // % de P y S que repuso el arrendatario
+  rotaGraminea: boolean;
+  coberturaInvierno: boolean;
+  arrendatario: string;
+  precioQqHa: number;
+}
+
+const POLIGONOS = ["16,14 82,10 88,70 46,84 10,62", "14,12 86,16 84,82 18,86", "22,16 74,10 90,46 76,84 26,86 10,48", "12,22 60,10 90,30 84,80 20,78"];
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 24) || "campo";
+
+// Arma un campo completo a partir del formulario. El NDVI se estima con el patrón típico
+// de su manejo (no hay imágenes satelitales reales del lote nuevo).
+export function construirCampo(f: NuevoCampoInput): CamposCreados {
+  const sufijo = Math.random().toString(36).slice(2, 6);
+  const id = `${slug(f.nombre)}-${sufijo}`;
+  const arrId = `${slug(f.arrendatario)}-${sufijo}`;
+  const cultivo = f.cultivo;
+  const coef = { Soja: { P: 5.4, S: 2.8 }, Maíz: { P: 2.6, S: 1.2 }, Trigo: { P: 3.5, S: 1.5 }, Girasol: { P: 6.0, S: 2.0 } }[cultivo];
+  const pct = Math.min(100, Math.max(0, f.reposicionPct)) / 100;
+  const patron = f.rotaGraminea && f.coberturaInvierno ? "rotacion" : f.rotaGraminea || f.coberturaInvierno ? "mixto" : "monocultivo";
+  const campo: Campo = {
+    id,
+    nombre: f.nombre.trim(),
+    localidad: f.localidad.trim() || "Sin localidad",
+    partidaInmobiliaria: "A completar",
+    hectareas: f.hectareas,
+    coordenadas: { lat: -33, lng: -61 },
+    riesgoArroyo: f.riesgoArroyo,
+    arrendatarioId: arrId,
+    campaniaActual: "2024/25",
+    campania: {
+      cultivo,
+      rindeTnHa: f.rindeTnHa,
+      repuestoKgHa: { N: 0, P: Math.round(coef.P * f.rindeTnHa * pct * 10) / 10, K: 0, S: Math.round(coef.S * f.rindeTnHa * pct * 10) / 10 },
+    },
+    factores: {
+      reposicionPct: f.reposicionPct,
+      mesesConCobertura: f.coberturaInvierno ? 9 : 4,
+      rotaGraminea: f.rotaGraminea,
+      riesgoArroyo: f.riesgoArroyo,
+    },
+    rotacion: patron === "rotacion" ? "Rotación con gramíneas" : patron === "mixto" ? "Rotación parcial" : `${cultivo} sobre ${cultivo.toLowerCase()}`,
+    ndviHistory: PATRONES_NDVI[patron],
+    poligono: POLIGONOS[Math.floor(Math.random() * POLIGONOS.length)],
+    arroyo: f.riesgoArroyo === "Bajo" ? undefined : "M0,88 C22,78 38,94 58,84 S86,72 100,80",
+  };
+  const arrendatario: Arrendatario = {
+    id: arrId,
+    nombre: f.arrendatario.trim() || "Arrendatario sin nombre",
+    cuit: "A completar",
+    contacto: "A completar",
+    puntaje: Math.round(40 + f.reposicionPct * 0.4 + (f.rotaGraminea ? 10 : 0)),
+    campos: 1,
+    historial: [{ campania: "2024/25", campo: campo.nombre, cultivo, reposicionPct: f.reposicionPct, delta: f.reposicionPct >= 70 ? 4 : f.reposicionPct >= 40 ? 0 : -6 }],
+  };
+  const contrato: Contrato = {
+    id: `c-${id}`,
+    campoId: id,
+    arrendatarioId: arrId,
+    inicio: "01/07/2025",
+    vencimiento: "30/06/2026",
+    plazoCampanias: 1,
+    precioQqHa: f.precioQqHa,
+    estado: "Vigente",
+    anexoSuelo: false,
+  };
+  return { campos: [campo], arrendatarios: [arrendatario], contratos: [contrato] };
+}

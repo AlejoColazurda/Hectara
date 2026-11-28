@@ -1,8 +1,20 @@
 // Respuestas del chat sin LLM: también funcionan como respaldo si falla la API.
 // Todos los números salen del motor determinístico.
-import { campos, getArrendatario, getCampo } from "@/data/campos";
+import { arrendatarios, campos, contratos, type Arrendatario, type Campo, type Contrato } from "@/data/campos";
 import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
+
+// Conjunto de campos con el que se responde. En el navegador es el registro vivo
+// (ejemplos + creados); en el servidor se arma uno por consulta.
+export interface Catalogo {
+  campos: Campo[];
+  arrendatarios: Arrendatario[];
+  contratos: Contrato[];
+}
+export const catalogoVivo = (): Catalogo => ({ campos, arrendatarios, contratos });
+const buscarCampo = (cat: Catalogo, id: string) => cat.campos.find((c) => c.id === id) ?? cat.campos[0];
+const buscarArr = (cat: Catalogo, id: string): Arrendatario =>
+  cat.arrendatarios.find((a) => a.id === id) ?? { id, nombre: "el arrendatario", cuit: "", contacto: "", puntaje: 50, campos: 1, historial: [] };
 
 export type Tarjeta =
   | { tipo: "diagnostico"; campoId: string }
@@ -40,16 +52,16 @@ export const VARIABLES_RECOMENDADAS: VariablesContrato = {
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-function campoMencionado(texto: string, activo: string): string {
+function campoMencionado(texto: string, activo: string, cat: Catalogo): string {
   const t = norm(texto);
-  const c = campos.find((c) => t.includes(norm(c.nombre)));
+  const c = cat.campos.find((c) => t.includes(norm(c.nombre)));
   return c?.id ?? activo;
 }
 
 // Preguntas de seguimiento según la tarjeta que se mostró (las usa también /api/chat).
-export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string): string[] {
-  const campo = getCampo(campoId);
-  const arr = getArrendatario(campo.arrendatarioId);
+export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string, cat: Catalogo = catalogoVivo()): string[] {
+  const campo = buscarCampo(cat, campoId);
+  const arr = buscarArr(cat, campo.arrendatarioId);
   switch (tarjeta?.tipo) {
     case "simulacion":
       return ["Armá el anexo con estas condiciones", "Mostrame el tablero", "¿Y si exijo el 50%?"];
@@ -60,16 +72,16 @@ export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string): 
     case "diagnostico":
       return ["¿Qué pasa si exijo reponer el 80%?", `Ver la ficha de ${arr.nombre}`, "Armá el anexo para el próximo contrato"];
     default:
-      return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis tres campos"];
+      return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis campos"];
   }
 }
 
-export function responder(texto: string, campoActivoId: string): Omit<Mensaje, "id" | "rol"> {
+export function responder(texto: string, campoActivoId: string, cat: Catalogo = catalogoVivo()): Omit<Mensaje, "id" | "rol"> {
   const t = norm(texto);
-  const campoId = campoMencionado(texto, campoActivoId);
-  const campo = getCampo(campoId);
+  const campoId = campoMencionado(texto, campoActivoId, cat);
+  const campo = buscarCampo(cat, campoId);
   const d = diagnosticar(campo);
-  const arr = getArrendatario(campo.arrendatarioId);
+  const arr = buscarArr(cat, campo.arrendatarioId);
 
   if (/anexo|clausula|contrato nuevo|blind/.test(t)) {
     return {
@@ -82,7 +94,7 @@ export function responder(texto: string, campoActivoId: string): Omit<Mensaje, "
   if (/arrendatario|inquilino|scoring|puntaje de|ficha|talas|bertolotti|mansilla/.test(t)) {
     return {
       texto: `**${arr.nombre}** tiene un puntaje de **${arr.puntaje}/100**. En las últimas ${arr.historial.length} campañas en ${campo.nombre} repuso en promedio ${Math.round(
-        arr.historial.reduce((s, h) => s + h.reposicionPct, 0) / arr.historial.length,
+        arr.historial.reduce((s, h) => s + h.reposicionPct, 0) / Math.max(1, arr.historial.length),
       )}% de lo que extrajo. Te abro la ficha al costado.`,
       tarjeta: { tipo: "ficha", campoId },
       sugerencias: ["¿Le renuevo el contrato?", "¿Qué condiciones le pongo?"],

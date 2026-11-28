@@ -1,14 +1,13 @@
 // Herramientas que el LLM puede pedir. Ejecutan el motor determinístico:
 // el modelo redacta, pero nunca calcula.
-import { campos, contratos, getArrendatario, getCampo } from "@/data/campos";
 import { simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
-import { VARIABLES_RECOMENDADAS, type Tarjeta } from "@/lib/respuestas";
+import { VARIABLES_RECOMENDADAS, type Catalogo, type Tarjeta } from "@/lib/respuestas";
 
-const CAMPO_IDS = campos.map((c) => c.id);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export const TOOLS = [
+export function construirTools(CAMPO_IDS: string[]) {
+  return [
   {
     type: "function",
     function: {
@@ -52,7 +51,8 @@ export const TOOLS = [
       parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
     },
   },
-] as const;
+  ];
+}
 
 export interface ResultadoHerramienta {
   datos: unknown;
@@ -60,13 +60,12 @@ export interface ResultadoHerramienta {
 }
 
 type Args = Record<string, unknown>;
-const campoValido = (id: unknown) => (typeof id === "string" && CAMPO_IDS.includes(id) ? id : "el-ombu");
 const num = (v: unknown, def: number, min: number, max: number) => (typeof v === "number" && isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
 const bool = (v: unknown, def: boolean) => (typeof v === "boolean" ? v : def);
 
-export function ejecutarHerramienta(nombre: string, args: Args): ResultadoHerramienta {
-  const campoId = campoValido(args.campo_id);
-  const campo = getCampo(campoId);
+export function ejecutarHerramienta(nombre: string, args: Args, cat: Catalogo, campoDefault: string): ResultadoHerramienta {
+  const campo = cat.campos.find((c) => c.id === args.campo_id) ?? cat.campos.find((c) => c.id === campoDefault) ?? cat.campos[0];
+  const campoId = campo.id;
   const d = diagnosticar(campo);
 
   switch (nombre) {
@@ -122,8 +121,8 @@ export function ejecutarHerramienta(nombre: string, args: Args): ResultadoHerram
       };
     }
     case "ver_arrendatario": {
-      const a = getArrendatario(campo.arrendatarioId);
-      const c = contratos.find((x) => x.campoId === campoId);
+      const a = cat.arrendatarios.find((x) => x.id === campo.arrendatarioId);
+      const c = cat.contratos.find((x) => x.campoId === campoId);
       return { tarjeta: { tipo: "ficha", campoId }, datos: { arrendatario: a, contrato: c, campo: campo.nombre } };
     }
     case "preparar_anexo":

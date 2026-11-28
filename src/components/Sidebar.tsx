@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronsUpDown, FileText, Gauge, PanelLeft, Search, ShieldCheck, SquarePen } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
 import { useState } from "react";
-import { campos, conversaciones, propietaria } from "@/data/campos";
+import { campos, propietaria } from "@/data/campos";
+import type { Chat } from "@/lib/almacen";
 import { cx } from "./ui";
 
 export type Seccion = "chat" | "contratos" | "scoring";
@@ -9,75 +10,77 @@ interface Props {
   seccion: Seccion;
   onSeccion: (s: Seccion) => void;
   onNuevoChat: () => void;
-  onAbrirConversacion: (titulo: string, campoId?: string) => void;
+  chats: Chat[];
+  chatActivoId: string | null;
+  campoVista: string | null;
+  onAbrirCampo: (campoId: string) => void;
+  onAbrirChat: (chatId: string) => void;
+  onCrearCampo: () => void;
   collapsed: boolean; // solo escritorio: barra angosta de iconos
   onToggle: () => void;
   mobileOpen: boolean; // solo celular: panel superpuesto
   onCloseMobile: () => void;
 }
 
-export default function Sidebar({ seccion, onSeccion, onNuevoChat, onAbrirConversacion, collapsed, onToggle, mobileOpen, onCloseMobile }: Props) {
-  const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ "el-ombu": true, "la-esperanza": true, "san-ramon": false, sin: true });
-
-  const grupos = [
-    ...campos.map((c) => ({ id: c.id, titulo: c.nombre, items: conversaciones.filter((x) => x.campoId === c.id) })),
-    { id: "sin", titulo: "Sin campo", items: conversaciones.filter((x) => !x.campoId) },
-  ];
-
+export default function Sidebar(props: Props) {
+  const { collapsed, mobileOpen, onCloseMobile, onToggle } = props;
   return (
     <>
       {/* Celular: oscurece el chat detrás del menú; tocar afuera lo cierra */}
       {mobileOpen && <button aria-label="Cerrar menú" onClick={onCloseMobile} className="fixed inset-0 z-40 bg-ink/45 backdrop-blur-[1px] md:hidden" />}
-      {collapsed && <RailColapsado seccion={seccion} onSeccion={onSeccion} onNuevoChat={onNuevoChat} onToggle={onToggle} />}
+      {collapsed && <RailColapsado {...props} />}
       <PanelCompleto
+        {...props}
         className={cx(
           "fixed inset-y-0 left-0 z-50 shadow-2xl transition-transform duration-200 md:shadow-none",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
           collapsed ? "md:hidden" : "md:static md:z-auto md:translate-x-0",
         )}
-        grupos={grupos}
-        abiertos={abiertos}
-        setAbiertos={setAbiertos}
-        seccion={seccion}
-        onSeccion={onSeccion}
-        onNuevoChat={onNuevoChat}
-        onAbrirConversacion={onAbrirConversacion}
         onCerrar={() => (mobileOpen ? onCloseMobile() : onToggle())}
       />
     </>
   );
 }
 
-function RailColapsado({ seccion, onSeccion, onNuevoChat, onToggle }: Pick<Props, "seccion" | "onSeccion" | "onNuevoChat" | "onToggle">) {
-  {
-    return (
-      <aside className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-sidebar py-3 md:flex">
-        <IconBtn label="Abrir menú" onClick={onToggle}>
-          <PanelLeft size={18} />
-        </IconBtn>
-        <IconBtn label="Nuevo chat" onClick={onNuevoChat}>
-          <SquarePen size={18} />
-        </IconBtn>
-        <IconBtn label="Contratos" onClick={() => onSeccion("contratos")} active={seccion === "contratos"}>
-          <FileText size={18} />
-        </IconBtn>
-        <IconBtn label="Scoring" onClick={() => onSeccion("scoring")} active={seccion === "scoring"}>
-          <Gauge size={18} />
-        </IconBtn>
-      </aside>
-    );
-  }
+function RailColapsado({ seccion, onSeccion, onNuevoChat, onToggle, onCrearCampo }: Props) {
+  return (
+    <aside className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-sidebar py-3 md:flex">
+      <IconBtn label="Abrir menú" onClick={onToggle}>
+        <PanelLeft size={18} />
+      </IconBtn>
+      <IconBtn label="Nuevo chat" onClick={onNuevoChat}>
+        <SquarePen size={18} />
+      </IconBtn>
+      <IconBtn label="Nuevo campo" onClick={onCrearCampo}>
+        <Plus size={18} />
+      </IconBtn>
+      <IconBtn label="Contratos" onClick={() => onSeccion("contratos")} active={seccion === "contratos"}>
+        <FileText size={18} />
+      </IconBtn>
+      <IconBtn label="Scoring" onClick={() => onSeccion("scoring")} active={seccion === "scoring"}>
+        <Gauge size={18} />
+      </IconBtn>
+    </aside>
+  );
 }
 
-interface PanelProps extends Pick<Props, "seccion" | "onSeccion" | "onNuevoChat" | "onAbrirConversacion"> {
-  className: string;
-  grupos: { id: string; titulo: string; items: typeof conversaciones }[];
-  abiertos: Record<string, boolean>;
-  setAbiertos: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
-  onCerrar: () => void;
-}
+function PanelCompleto({
+  className,
+  onCerrar,
+  seccion,
+  onSeccion,
+  onNuevoChat,
+  chats,
+  chatActivoId,
+  campoVista,
+  onAbrirCampo,
+  onAbrirChat,
+  onCrearCampo,
+}: Props & { className: string; onCerrar: () => void }) {
+  const [cerrados, setCerrados] = useState<Record<string, boolean>>({});
+  const ordenados = [...chats].sort((a, b) => b.creado - a.creado);
+  const sueltos = ordenados.filter((c) => !c.campoId);
 
-function PanelCompleto({ className, grupos, abiertos, setAbiertos, seccion, onSeccion, onNuevoChat, onAbrirConversacion, onCerrar }: PanelProps) {
   return (
     <aside className={cx("flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-line bg-sidebar md:w-[264px]", className)}>
       <div className="flex h-14 items-center justify-between px-3">
@@ -107,36 +110,54 @@ function PanelCompleto({ className, grupos, abiertos, setAbiertos, seccion, onSe
         </NavItem>
       </nav>
 
-      <div className="mt-5 flex-1 overflow-y-auto px-2 pb-4">
-        {grupos.map((g) => (
-          <div key={g.id} className="mb-3">
-            <button
-              onClick={() => setAbiertos((a) => ({ ...a, [g.id]: !a[g.id] }))}
-              className="flex w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-faint hover:text-muted"
-            >
-              {g.titulo}
-              <ChevronDown size={13} className={cx("transition-transform", !abiertos[g.id] && "-rotate-90")} />
-            </button>
-            {abiertos[g.id] &&
-              g.items.map((c) => (
+      <div className="mt-4 flex-1 overflow-y-auto px-2 pb-4">
+        <div className="mb-1 flex items-center justify-between px-2">
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-faint">Campos</span>
+          <button onClick={onCrearCampo} title="Crear campo" aria-label="Crear campo" className="flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-black/[0.06] hover:text-ink">
+            <Plus size={15} />
+          </button>
+        </div>
+
+        {campos.map((c) => {
+          const propios = ordenados.filter((x) => x.campoId === c.id);
+          const abierto = !cerrados[c.id];
+          const activo = campoVista === c.id && seccion === "chat";
+          return (
+            <div key={c.id} className="mb-1">
+              <div className={cx("group flex items-center rounded-lg", activo ? "bg-black/[0.07]" : "hover:bg-black/[0.04]")}>
                 <button
-                  key={c.id}
-                  onClick={() => onAbrirConversacion(c.titulo, c.campoId)}
-                  className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[13.5px] text-ink/85 hover:bg-black/[0.04]"
-                  title={c.titulo}
+                  onClick={() => setCerrados((x) => ({ ...x, [c.id]: abierto }))}
+                  aria-label={abierto ? `Plegar ${c.nombre}` : `Desplegar ${c.nombre}`}
+                  className="flex h-8 w-7 shrink-0 items-center justify-center text-faint hover:text-muted"
                 >
-                  {c.titulo}
+                  <ChevronDown size={14} className={cx("transition-transform", !abierto && "-rotate-90")} />
                 </button>
-              ))}
-          </div>
+                <button onClick={() => onAbrirCampo(c.id)} className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-2 text-left text-[13.5px] font-medium" title={`Abrir ${c.nombre}`}>
+                  <MapPin size={13} className="shrink-0 text-brand" />
+                  <span className="truncate">{c.nombre}</span>
+                  <span className="ml-auto shrink-0 text-[11px] font-normal text-faint">{propios.length || ""}</span>
+                </button>
+              </div>
+              {abierto &&
+                propios.map((ch) => (
+                  <ItemChat key={ch.id} chat={ch} activo={ch.id === chatActivoId} onClick={() => onAbrirChat(ch.id)} sangria />
+                ))}
+            </div>
+          );
+        })}
+
+        <div className="mb-1 mt-5 px-2">
+          <span className="text-xs font-semibold uppercase tracking-[0.08em] text-faint">Chats</span>
+        </div>
+        {sueltos.length === 0 && <p className="px-2 py-1 text-xs text-faint">Los chats que no estén en un campo aparecen acá.</p>}
+        {sueltos.map((ch) => (
+          <ItemChat key={ch.id} chat={ch} activo={ch.id === chatActivoId} onClick={() => onAbrirChat(ch.id)} />
         ))}
       </div>
 
       <div className="border-t border-line p-2">
         <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 hover:bg-black/[0.04]">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">
-            {propietaria.iniciales}
-          </span>
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">{propietaria.iniciales}</span>
           <span className="flex-1 text-left">
             <span className="block text-[13.5px] font-medium leading-tight">{propietaria.nombre}</span>
             <span className="block text-xs text-faint">{propietaria.plan}</span>
@@ -148,15 +169,26 @@ function PanelCompleto({ className, grupos, abiertos, setAbiertos, seccion, onSe
   );
 }
 
-function NavItem({ icon, children, active, onClick }: { icon: React.ReactNode; children: React.ReactNode; active?: boolean; onClick?: () => void }) {
+function ItemChat({ chat, activo, onClick, sangria }: { chat: Chat; activo: boolean; onClick: () => void; sangria?: boolean }) {
   return (
     <button
       onClick={onClick}
+      title={chat.titulo}
       className={cx(
-        "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[14px] text-ink/90 hover:bg-black/[0.04]",
-        active && "bg-black/[0.06] font-medium",
+        "flex w-full items-center gap-2 rounded-lg py-1.5 pr-2 text-left text-[13px] text-ink/85",
+        sangria ? "pl-7" : "pl-2",
+        activo ? "bg-black/[0.07] font-medium text-ink" : "hover:bg-black/[0.04]",
       )}
     >
+      {!sangria && <MessageSquare size={13} className="shrink-0 text-faint" />}
+      <span className="truncate">{chat.titulo}</span>
+    </button>
+  );
+}
+
+function NavItem({ icon, children, active, onClick }: { icon: React.ReactNode; children: React.ReactNode; active?: boolean; onClick?: () => void }) {
+  return (
+    <button onClick={onClick} className={cx("flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[14px] text-ink/90 hover:bg-black/[0.04]", active && "bg-black/[0.06] font-medium")}>
       <span className="text-muted">{icon}</span>
       {children}
     </button>
