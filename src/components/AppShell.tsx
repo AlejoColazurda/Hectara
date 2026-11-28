@@ -15,7 +15,6 @@ import NuevoCampo from "./NuevoCampo";
 import { ContratosView, ScoringView } from "./Secciones";
 import Sidebar, { type Seccion } from "./Sidebar";
 import Tareas from "./Tareas";
-import { descargarCsv } from "./TarjetaCsv";
 import Visualizador from "./Visualizador";
 import { cx } from "./ui";
 
@@ -186,8 +185,6 @@ export default function AppShell() {
     agregarMensaje(chatId, { id: nuevoId(), rol: "asistente", ...r });
     setPensando(false);
     if (r.tarjeta?.tipo === "ficha") setFichaCampo(campoId);
-    // Si la IA preparó un CSV, se descarga solo en este momento (no al reabrir el chat).
-    if (r.tarjeta?.tipo === "csv") descargarCsv(r.tarjeta.campoId, r.tarjeta.incluir, r.tarjeta.variables);
   };
 
   const irAlChat = () => {

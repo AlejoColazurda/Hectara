@@ -79,9 +79,9 @@ export function construirTools(CAMPO_IDS: string[]) {
   {
     type: "function",
     function: {
-      name: "exportar_csv",
+      name: "exportar_excel",
       description:
-        "Genera y descarga automáticamente un archivo CSV (abre en Excel) con datos del campo. Usala cuando pidan un archivo, CSV, Excel, planilla o exportar/descargar datos. Si piden la simulación, pasá también las condiciones.",
+        "Prepara un archivo de Excel (.xlsx) con datos del campo y lo deja adjunto en el chat para que la dueña lo descargue cuando quiera. Usala cuando pidan un archivo, CSV, Excel, planilla o exportar/descargar datos. Si piden la simulación, pasá también las condiciones.",
       parameters: {
         type: "object",
         properties: {
@@ -142,7 +142,7 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
         },
       };
     }
-    case "exportar_csv": {
+    case "exportar_excel": {
       const validas = ["balance", "simulacion", "ndvi"] as const;
       const pedidas = Array.isArray(args.incluir) ? args.incluir.filter((x): x is (typeof validas)[number] => (validas as readonly unknown[]).includes(x)) : [];
       const incluir = pedidas.length ? [...new Set(pedidas)] : [...validas];
@@ -155,8 +155,8 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
         penalidadQqHa: num(args.penalidad_qq_ha, VARIABLES_RECOMENDADAS.penalidadQqHa, 0, 20),
       };
       return {
-        tarjeta: { tipo: "csv", campoId, incluir, variables: incluir.includes("simulacion") ? variables : undefined },
-        datos: { campo: campo.nombre, secciones: incluir, nota: "El archivo CSV se descarga solo en el navegador de la dueña apenas respondas. Decile en una oración que ya se descargó y qué incluye. No menciones botones." },
+        tarjeta: { tipo: "excel", campoId, incluir, variables: incluir.includes("simulacion") ? variables : undefined },
+        datos: { campo: campo.nombre, secciones: incluir, nota: "El archivo de Excel queda adjunto debajo de tu respuesta. Decile en una oración que lo tiene listo para descargar cuando quiera y qué hojas incluye." },
       };
     }
     case "comparar_con_alquiler": {
