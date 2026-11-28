@@ -5,6 +5,7 @@ import { diagnosticar } from "@/lib/diagnostico";
 import type { Tarjeta } from "@/lib/respuestas";
 import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
 import ArchivoExcel from "./ArchivoExcel";
+import { RegistroVisto, textoDeteccion } from "./MonitoreoLote";
 import { Badge, LoteSilueta, SEMAFORO_STYLE, ScoreRing, cx } from "./ui";
 
 interface Acciones {
@@ -33,6 +34,8 @@ export default function TarjetaChat({ tarjeta, ...acc }: { tarjeta: Tarjeta } & 
       return <ArchivoExcel campoId={tarjeta.campoId} incluir={tarjeta.incluir} variables={tarjeta.variables} />;
     case "ficha":
       return <FichaMini campoId={tarjeta.campoId} {...acc} />;
+    case "foto":
+      return <FotoAnalizada tarjeta={tarjeta} />;
   }
 }
 
@@ -204,6 +207,18 @@ function CampoCreado({ campoId, onAbrirCampo, onVerTablero }: { campoId: string 
           <LayoutDashboard size={14} /> Ver en el visualizador
         </button>
       </div>
+    </div>
+  );
+}
+
+// Foto del lote mandada al chat: la misma lectura que el monitoreo (cobertura, zonas marcadas).
+function FotoAnalizada({ tarjeta }: { tarjeta: Extract<Tarjeta, { tipo: "foto" }> }) {
+  const a = tarjeta.analisis;
+  return (
+    <div className="max-w-[560px] overflow-hidden rounded-2xl border border-line bg-surface">
+      <RegistroVisto
+        registro={{ id: `chat-${a.titulo}`, campoId: tarjeta.campoId, mes: "", tipo: "foto", src: tarjeta.imagen, camara: "Foto del chat", titulo: a.titulo, deteccion: textoDeteccion(a), resumen: a.resumen, zonas: a.zonas }}
+      />
     </div>
   );
 }

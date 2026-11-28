@@ -1,4 +1,5 @@
-import { CalendarClock, ChevronDown, Cloud, CloudCheck, CloudOff, LogIn, LogOut, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, ShieldCheck, SquarePen } from "lucide-react";
+import { CalendarClock, ChevronDown, Cloud, CloudCheck, CloudOff, LogIn, LogOut, ChevronsUpDown, FileText, Gauge, MapPin, MessageSquare, PanelLeft, Plus, Search, SquarePen } from "lucide-react";
+import LogoHectara from "./LogoHectara";
 import { useState } from "react";
 import { campos, propietaria } from "@/data/campos";
 import type { Chat } from "@/lib/almacen";
@@ -95,9 +96,7 @@ function PanelCompleto({
     <aside className={cx("flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-line bg-sidebar md:w-[264px]", className)}>
       <div className="flex h-14 items-center justify-between px-3">
         <div className="flex items-center gap-2 pl-1">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white">
-            <ShieldCheck size={16} />
-          </span>
+          <LogoHectara size={26} />
           <span className="text-[15px] font-semibold tracking-tight">Hectara</span>
         </div>
         <IconBtn label="Cerrar menú" onClick={onCerrar}>

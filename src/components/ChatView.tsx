@@ -1,4 +1,6 @@
-import { ChevronDown, Clock, FileText, Gauge, LayoutDashboard, MapPin, MessageSquare, Plus, ShieldCheck, SlidersHorizontal, TrendingDown, WavesHorizontal } from "lucide-react";
+import { ChevronDown, Clock, FileText, Gauge, LayoutDashboard, MapPin, MessageSquare, Plus, SlidersHorizontal, TrendingDown, WavesHorizontal } from "lucide-react";
+import HectaraThinking from "./HectaraThinking";
+import LogoHectara from "./LogoHectara";
 import { useEffect, useRef } from "react";
 import { campos, contratos, getArrendatario, getCampo, propietaria } from "@/data/campos";
 import { hace, type Chat } from "@/lib/almacen";
@@ -50,9 +52,7 @@ export default function ChatView(props: Props) {
         <section className="mx-auto flex min-h-[calc(100vh-56px)] max-w-[720px] flex-col items-center justify-center px-6 pb-10 pt-6">
           <div className="relative mb-6">
             <div className="absolute inset-0 -m-4 rounded-full bg-brand/15 blur-xl" />
-            <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/20">
-              <ShieldCheck size={28} />
-            </span>
+            <LogoHectara size={56} className="relative rounded-2xl shadow-lg shadow-brand/20" />
           </div>
           <h1 className="text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[34px]">Hola, {props.nombre ?? propietaria.nombre.split(" ")[0]}. ¿Qué analizamos hoy?</h1>
           <p className="mt-2 max-w-[470px] text-center text-[15px] leading-relaxed text-muted">
@@ -125,9 +125,7 @@ export default function ChatView(props: Props) {
               </div>
             ) : (
               <div key={m.id} className="flex gap-3 animate-fade-up">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
-                  <ShieldCheck size={15} />
-                </span>
+                <LogoHectara size={28} className="mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1 space-y-3">
                   <p className="text-[15px] leading-relaxed text-ink/90">
                     <RichText texto={m.texto} />
@@ -148,11 +146,9 @@ export default function ChatView(props: Props) {
             ),
           )}
           {pensando && (
-            <div className="flex items-center gap-3 text-sm text-faint">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand/80 text-white">
-                <ShieldCheck size={15} className="animate-pulse" />
-              </span>
-              Analizando satélite y balance de nutrientes…
+            <div className="flex items-center gap-3 text-sm text-faint animate-fade-up">
+              <HectaraThinking size={40} />
+              <span className="animate-pulse">Hectara está pensando…</span>
             </div>
           )}
           <div ref={finRef} />

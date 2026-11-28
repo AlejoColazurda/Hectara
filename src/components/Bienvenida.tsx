@@ -1,5 +1,6 @@
 import { SignIn } from "@clerk/nextjs";
-import { CloudRain, FileText, Landmark, Play, ShieldCheck, TrendingDown } from "lucide-react";
+import { CloudRain, FileText, Landmark, Play, TrendingDown } from "lucide-react";
+import LogoHectara from "./LogoHectara";
 
 // Pantalla de entrada: iniciar sesión (Google, Microsoft, mail) o probar sin cuenta.
 export default function Bienvenida({ onProbar }: { onProbar: () => void }) {
@@ -8,9 +9,7 @@ export default function Bienvenida({ onProbar }: { onProbar: () => void }) {
       <section className="flex flex-1 flex-col justify-center px-8 py-12 lg:px-16">
         <div className="mx-auto w-full max-w-[520px]">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white">
-              <ShieldCheck size={22} />
-            </span>
+            <LogoHectara size={40} />
             <span className="text-xl font-semibold tracking-tight">Hectara</span>
           </div>
           <h1 className="mt-8 text-[34px] font-semibold leading-tight tracking-tight sm:text-[40px]">Si alquilás tu campo, medí cuánta plata en suelo perdés.</h1>

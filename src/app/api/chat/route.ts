@@ -1,5 +1,6 @@
 import { arrendatarios, campos, contratos, propietaria, type CamposCreados } from "@/data/campos";
 import { construirTools, ejecutarHerramienta } from "@/lib/herramientas";
+import { analizarFoto } from "@/lib/analizarFoto";
 import { responder, sugerenciasPara, type Catalogo, type Tarjeta } from "@/lib/respuestas";
 
 // Meta Model API (dev.meta.ai), formato compatible con OpenAI Chat Completions.
@@ -12,7 +13,7 @@ interface Entrada {
   mensajes: { rol: "usuario" | "asistente"; texto: string }[];
   campoActivoId?: string;
   campoIds?: string[]; // campos tildados en el selector: todos, algunos o ninguno
-  imagen?: string; // data URL (jpeg/png) de una planilla o factura, solo para el último mensaje
+  imagen?: string; // data URL (jpeg/png): planilla, factura o foto del lote, solo para el último mensaje
   creados?: Partial<CamposCreados>; // campos que la dueña creó en su navegador
 }
 
@@ -57,7 +58,9 @@ Reglas:
 - Nunca prometas algo que la app no hace (por ejemplo, enviar mails, generar PDF o copiar tablas). Si no tenés una herramienta para eso, decilo claro y ofrecé lo que sí podés hacer.
 - Escribí los montos así: US$ 18.693 o US$ 71,5/ha (punto de miles, coma decimal).
 - Podés citar la Ley 13.246, art. 8 (prohíbe agotar el suelo) cuando sume.
-- Si llega una foto de una planilla de campaña o una factura de fertilizante: contá en una oración qué leíste (cultivo, rinde, fertilizante y dosis) y después compará con el diagnóstico del campo usando diagnosticar_campo. Si la imagen no es legible o no es una planilla, decilo.`;
+- Si llega una foto de una planilla de campaña o una factura de fertilizante: contá en una oración qué leíste (cultivo, rinde, fertilizante y dosis) y después compará con el diagnóstico del campo usando diagnosticar_campo. Si no es legible, decilo.
+- Si llega una foto del lote o del cultivo (no es planilla): hacé una lectura agronómica concreta en 2 o 3 oraciones. Qué cultivo y en qué etapa se ve, cómo está cubierto el suelo (entresurco, rastrojo, suelo pelado), y señales de erosión, encharcamiento, malezas o falta de nutrientes si las hay. Después decí qué implica para el suelo y el capital de la dueña. No des porcentajes: debajo de tu respuesta aparece una tarjeta con la cobertura medida y las zonas marcadas sobre la foto. Si hay un campo en foco, podés relacionarlo con su diagnóstico usando diagnosticar_campo. Si no hay campo en foco, cerrá ofreciendo darlo de alta o guardarla en el monitoreo de un campo. Nunca respondas solo que no es una planilla.
+- Si la foto no es de un campo ni de un documento agro, decilo en una oración y volvé al tema.`;
 }
 
 // Si la key no tiene acceso a un modelo (404 model_not_found), se prueba el siguiente.
@@ -164,6 +167,9 @@ export async function POST(req: Request) {
       ];
     }
 
+    // Foto adjunta: en paralelo se mide con el análisis de visión (cobertura y zonas) para la tarjeta.
+    const lecturaFoto = body.imagen?.startsWith("data:image/") ? analizarFoto(body.imagen, key).catch(() => null) : Promise.resolve(null);
+
     let tarjeta: Tarjeta | undefined;
     for (let vuelta = 0; vuelta < MAX_VUELTAS; vuelta++) {
       const msg = await llamarLLM(messages, key, ctrl.signal, tools);
@@ -187,6 +193,8 @@ export async function POST(req: Request) {
 
       const texto = (msg.content ?? "").trim();
       if (!texto) throw new Error("texto vacío");
+      const analisis = await lecturaFoto;
+      if (!tarjeta && analisis && analisis.cultivo !== "No identificado") tarjeta = { tipo: "foto", campoId: campoActivoId, analisis };
       return Response.json({
         texto,
         tarjeta,

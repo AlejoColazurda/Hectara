@@ -75,7 +75,7 @@ export default function Composer({ onEnviar, seleccion, onSeleccion, onNuevoCamp
   }, []);
 
   const enviar = () => {
-    const t = texto.trim() || (imagen ? "Leé esta planilla y decime si cambia el diagnóstico." : "");
+    const t = texto.trim() || (imagen ? "¿Qué ves en esta imagen?" : "");
     if (!t) return;
     onEnviar(t, imagen);
     setTexto("");
@@ -117,7 +117,7 @@ export default function Composer({ onEnviar, seleccion, onSeleccion, onNuevoCamp
         <div className="px-3 pt-3">
           <div className="relative inline-flex items-center gap-2 rounded-xl border border-line bg-subtle p-1.5 pr-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={imagen.dataUrl} alt="Planilla adjunta" className="h-12 w-12 rounded-lg object-cover" />
+            <img src={imagen.dataUrl} alt="Imagen adjunta" className="h-12 w-12 rounded-lg object-cover" />
             <span className="max-w-[180px] truncate text-xs text-muted">{imagen.nombre}</span>
             <button aria-label="Quitar imagen" onClick={() => setImagen(undefined)} className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-white">
               <X size={12} />
@@ -143,19 +143,19 @@ export default function Composer({ onEnviar, seleccion, onSeleccion, onNuevoCamp
           }
         }}
         rows={compact ? 1 : 2}
-        placeholder={escuchando ? "Te escucho…" : imagen ? "Contame qué querés saber de esta planilla…" : unico ? `Preguntá algo sobre ${unico.nombre}…` : seleccion.length ? "Preguntá algo sobre tus campos…" : "Preguntá lo que quieras…"}
+        placeholder={escuchando ? "Te escucho…" : imagen ? "Contame qué querés saber de esta imagen…" : unico ? `Preguntá algo sobre ${unico.nombre}…` : seleccion.length ? "Preguntá algo sobre tus campos…" : "Preguntá lo que quieras…"}
         className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] outline-none placeholder:text-faint"
       />
       <div className="flex items-center gap-2 px-3 pb-3 pt-1">
         <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => elegirArchivo(e.target.files?.[0])} />
         <button
-          aria-label="Subir foto de planilla o factura"
-          title="Subir foto de planilla o factura"
+          aria-label="Subir foto del lote, planilla o factura"
+          title="Subir foto del lote, planilla o factura"
           onClick={() => fileRef.current?.click()}
           className="flex h-8 items-center gap-1.5 rounded-full border border-line px-2.5 text-[13px] text-muted hover:bg-subtle"
         >
           <ImagePlus size={15} />
-          <span className="hidden sm:inline">Planilla o factura</span>
+          <span className="hidden sm:inline">Foto o planilla</span>
         </button>
         <div className="flex-1" />
 

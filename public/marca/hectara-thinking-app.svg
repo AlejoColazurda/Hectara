@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" fill="none" role="img" aria-labelledby="htTitleApp">
+  <title id="htTitleApp">Hectara está pensando</title>
+  <style>
+    .ht-bar {
+      transform-box: fill-box;
+      transform-origin: 0% 50%;
+      animation: ht-furrow-mid 1.4s ease-in-out infinite;
+    }
+    .ht-bar-2,
+    .ht-bar-4 { animation-name: ht-furrow-adj; }
+    .ht-bar-1,
+    .ht-bar-5 { animation-name: ht-furrow-out; }
+    @keyframes ht-furrow-mid {
+      0%, 100% { transform: scaleX(0.36); opacity: 0.45; }
+      20%, 36% { transform: scaleX(1); opacity: 1; }
+    }
+    @keyframes ht-furrow-adj {
+      0%, 12%, 100% { transform: scaleX(0.36); opacity: 0.45; }
+      32%, 48% { transform: scaleX(1); opacity: 1; }
+    }
+    @keyframes ht-furrow-out {
+      0%, 24%, 100% { transform: scaleX(0.36); opacity: 0.45; }
+      44%, 60% { transform: scaleX(1); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ht-bar,
+      .ht-bar-1,
+      .ht-bar-2,
+      .ht-bar-4,
+      .ht-bar-5 {
+        animation: none;
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+  <!-- Filled brand tile — preferred at 20–24px (sidebar). -->
+  <rect x="0" y="0" width="96" height="96" rx="14" ry="14" fill="#1E4D33"/>
+  <rect class="ht-bar ht-bar-1" x="12" y="12" width="72" height="8" rx="4" fill="#F5F4EE"/>
+  <rect class="ht-bar ht-bar-2" x="12" y="28" width="72" height="8" rx="4" fill="#F5F4EE"/>
+  <rect class="ht-bar ht-bar-3" x="12" y="44" width="72" height="8" rx="4" fill="#F5F4EE"/>
+  <rect class="ht-bar ht-bar-4" x="12" y="60" width="72" height="8" rx="4" fill="#F5F4EE"/>
+  <rect class="ht-bar ht-bar-5" x="12" y="76" width="72" height="8" rx="4" fill="#F5F4EE"/>
+</svg>

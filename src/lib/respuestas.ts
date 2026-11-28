@@ -1,6 +1,7 @@
 // Respuestas del chat sin LLM: también funcionan como respaldo si falla la API.
 // Todos los números salen del motor determinístico.
 import { arrendatarios, campos, contratos, type Arrendatario, type Campo, type CamposCreados, type Contrato } from "@/data/campos";
+import type { AnalisisFoto } from "./analizarFoto";
 import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 
@@ -25,7 +26,9 @@ export type Tarjeta =
   | { tipo: "mercado"; campoId: string }
   | { tipo: "alquiler"; campoId: string }
   | { tipo: "excel"; campoId: string; incluir: ContenidoExcel[]; variables?: VariablesContrato }
-  | { tipo: "campo"; campoId: string; creados: CamposCreados };
+  | { tipo: "campo"; campoId: string; creados: CamposCreados }
+  // Foto de un lote mandada al chat: lectura de la IA de visión (cobertura, zonas). imagen la agrega el cliente.
+  | { tipo: "foto"; campoId: string; analisis: AnalisisFoto; imagen?: string };
 
 export type ContenidoExcel = "balance" | "simulacion" | "ndvi";
 
@@ -88,6 +91,8 @@ export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string, c
       return [`¿Cuánto pierdo en ${campo.nombre} contra lo que cobro de alquiler?`, `¿Qué pasa si exijo reponer el 80% en ${campo.nombre}?`];
     case "excel":
       return ["Armá el anexo para el próximo contrato", "Mostrame el tablero"];
+    case "foto":
+      return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "¿Qué le exijo al arrendatario para cuidar el suelo?"];
     default:
       return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis campos"];
   }

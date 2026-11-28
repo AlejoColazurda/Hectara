@@ -1,4 +1,4 @@
-import type { ZonaFoto } from "@/app/api/analizar-foto/route";
+import type { ZonaFoto } from "@/lib/analizarFoto";
 // Registros de cámara del lote (modo "Cámaras" del Visualizador).
 // Los de abajo son ejemplos de El Ombú; cada usuario puede cargar los suyos desde la app
 // (se guardan en su cuenta o, en modo demo, en el navegador).

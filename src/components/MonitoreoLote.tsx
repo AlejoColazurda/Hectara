@@ -4,6 +4,7 @@ import type { ImagenSatelital } from "@/lib/satelite";
 import { getCampo, type Campo } from "@/data/campos";
 import { camarasDe, type RegistroCamara } from "@/data/monitoreo";
 import { fmtNum } from "@/lib/agronomy";
+import type { AnalisisFoto } from "@/lib/analizarFoto";
 import { cx } from "./ui";
 
 type Modo = "satelite" | "camaras";
@@ -276,7 +277,14 @@ function leerDeteccion(t = "") {
 }
 
 // Foto del registro arriba (limpia, solo con las zonas) y la lectura de la IA abajo, fácil de leer.
-function RegistroVisto({ registro, onBorrar, onCargar }: { registro: RegistroCamara; onBorrar: (id: string) => void; onCargar: () => void }) {
+// Texto corto de lo detectado ("Soja · cobertura 60% · suelo desnudo 40%"), también lo usa el chat.
+export function textoDeteccion(a: AnalisisFoto) {
+  const partes = [a.cultivo, `cobertura ${a.coberturaPct}%`, `suelo desnudo ${a.sueloDesnudoPct}%`];
+  if (a.erosion !== "sin señales") partes.push(`erosión ${a.erosion}`);
+  return partes.join(" · ");
+}
+
+export function RegistroVisto({ registro, onBorrar, onCargar }: { registro: RegistroCamara; onBorrar?: (id: string) => void; onCargar?: () => void }) {
   const [resaltada, setResaltada] = useState<number | null>(null);
   const [verZonas, setVerZonas] = useState(true);
   const zonas = registro.zonas ?? [];
@@ -300,14 +308,16 @@ function RegistroVisto({ registro, onBorrar, onCargar }: { registro: RegistroCam
           </div>
         )}
         <div className="absolute right-2 top-2 flex gap-1">
-          {registro.propio && (
+          {registro.propio && onBorrar && (
             <button onClick={() => onBorrar(registro.id)} aria-label="Borrar registro" title="Borrar registro" className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white hover:bg-red">
               <Trash size={13} />
             </button>
           )}
-          <button onClick={onCargar} className="inline-flex h-7 items-center gap-1 rounded-md bg-white/90 px-2 text-[11.5px] font-medium text-ink hover:bg-white">
-            <Upload size={12} /> Cargar registro
-          </button>
+          {onCargar && (
+            <button onClick={onCargar} className="inline-flex h-7 items-center gap-1 rounded-md bg-white/90 px-2 text-[11.5px] font-medium text-ink hover:bg-white">
+              <Upload size={12} /> Cargar registro
+            </button>
+          )}
         </div>
         <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red" /> {registro.camara}
@@ -513,9 +523,7 @@ function CargarRegistro({
       const res = await fetch("/api/analizar-foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen: foto, mes }) });
       const { analisis } = await res.json();
       if (analisis) {
-        const partes = [analisis.cultivo, `cobertura ${analisis.coberturaPct}%`, `suelo desnudo ${analisis.sueloDesnudoPct}%`];
-        if (analisis.erosion !== "sin señales") partes.push(`erosión ${analisis.erosion}`);
-        r = { ...r, titulo: analisis.titulo, deteccion: partes.join(" · "), resumen: analisis.resumen, zonas: analisis.zonas };
+        r = { ...r, titulo: analisis.titulo, deteccion: textoDeteccion(analisis), resumen: analisis.resumen, zonas: analisis.zonas };
       } else {
         r = { ...r, deteccion: "Sin análisis de IA (no disponible)" };
       }

@@ -1,6 +1,7 @@
 "use client";
 
-import { Menu, MessageSquarePlus, ShieldCheck } from "lucide-react";
+import { Menu, MessageSquarePlus } from "lucide-react";
+import HectaraThinking from "./HectaraThinking";
 import { useEffect, useRef, useState } from "react";
 import { campos, construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
 import { useClerk, useUser } from "@clerk/nextjs";
@@ -191,6 +192,8 @@ export default function AppShell() {
       r = { ...responder(texto, campoConsulta), fuente: "respaldo" };
     }
 
+    // La tarjeta de foto muestra la imagen que mandó la dueña (el servidor no la devuelve).
+    if (r.tarjeta?.tipo === "foto" && imagen) r = { ...r, tarjeta: { ...r.tarjeta, imagen: imagen.dataUrl } };
     const campoId = r.tarjeta?.campoId ?? (campoConsulta === TODOS ? campos[0].id : campoConsulta);
     // En una consulta general el selector se queda en "Todos mis campos".
     if (campoConsulta !== TODOS) setCampoActivo(campoId);
@@ -340,9 +343,7 @@ export default function AppShell() {
   if (!isLoaded || modoDemo === null || (cuenta && !cargado)) {
     return (
       <div className="flex h-screen items-center justify-center bg-canvas">
-        <span className="flex h-12 w-12 animate-pulse items-center justify-center rounded-2xl bg-brand text-white">
-          <ShieldCheck size={24} />
-        </span>
+        <HectaraThinking size={56} />
       </div>
     );
   }
