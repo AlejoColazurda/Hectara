@@ -49,6 +49,9 @@ export default function Sidebar(props: Props) {
 function RailColapsado({ seccion, onSeccion, onNuevoChat, onToggle, onCrearCampo }: Props) {
   return (
     <aside className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-sidebar py-3 md:flex">
+      <button onClick={onNuevoChat} title="Ir al inicio" aria-label="Hectara, ir al inicio" className="mb-1 rounded-lg p-1 hover:bg-subtle">
+        <LogoHectara size={26} />
+      </button>
       <IconBtn label="Abrir menú" onClick={onToggle}>
         <PanelLeft size={18} />
       </IconBtn>
@@ -95,10 +98,11 @@ function PanelCompleto({
   return (
     <aside className={cx("flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-line bg-sidebar md:w-[264px]", className)}>
       <div className="flex h-14 items-center justify-between px-3">
-        <div className="flex items-center gap-2 pl-1">
+        {/* Logo y nombre llevan a la página principal (el inicio del chat) */}
+        <button onClick={onNuevoChat} title="Ir al inicio" aria-label="Hectara, ir al inicio" className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 hover:bg-subtle">
           <LogoHectara size={26} />
           <span className="text-[15px] font-semibold tracking-tight">Hectara</span>
-        </div>
+        </button>
         <IconBtn label="Cerrar menú" onClick={onCerrar}>
           <PanelLeft size={18} />
         </IconBtn>
