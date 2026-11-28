@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tokens de SueloSeguro (mismos valores que las variables del archivo de Figma) */
+/* Tokens de Hectara (mismos valores que las variables del archivo de Figma) */
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);

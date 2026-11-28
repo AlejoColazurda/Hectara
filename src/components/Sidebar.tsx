@@ -85,7 +85,7 @@ function PanelCompleto({ className, grupos, abiertos, setAbiertos, seccion, onSe
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white">
             <ShieldCheck size={16} />
           </span>
-          <span className="text-[15px] font-semibold tracking-tight">SueloSeguro</span>
+          <span className="text-[15px] font-semibold tracking-tight">Hectara</span>
         </div>
         <IconBtn label="Cerrar menú" onClick={onCerrar}>
           <PanelLeft size={18} />

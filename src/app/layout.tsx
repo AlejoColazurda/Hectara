@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SueloSeguro · Custodia de suelo para arrendadores",
+  title: "Hectara · Custodia de suelo para arrendadores",
   description: "Medí cuánta plata en suelo perdés al alquilar tu campo y protegela por contrato.",
 };
 

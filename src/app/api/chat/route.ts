@@ -30,7 +30,7 @@ function systemPrompt(campoActivoId: string) {
   const lista = campos
     .map((c) => `- ${c.nombre} (id ${c.id}): ${c.hectareas} ha en ${c.localidad}, lo alquila ${getArrendatario(c.arrendatarioId).nombre}`)
     .join("\n");
-  return `Sos el asistente de SueloSeguro, una herramienta para dueños de campo (arrendadores) en Argentina que alquilan su tierra.
+  return `Sos el asistente de Hectara, una herramienta para dueños de campo (arrendadores) en Argentina que alquilan su tierra.
 Hablás con ${propietaria.nombre}, la dueña. Sus campos:
 ${lista}
 Campo en foco ahora: ${campoActivoId}.
@@ -61,37 +61,7 @@ async function llamarLLM(messages: MsgLLM[], key: string, signal: AbortSignal) {
   return json.choices?.[0]?.message as { content: string | null; tool_calls?: ToolCall[] };
 }
 
-// ---- Protección básica del endpoint (es público y gasta la key de Meta) ----
-const MAX_MENSAJES = 20;
-const MAX_CHARS_MENSAJE = 2000;
-const MAX_IMAGEN_CHARS = 3_000_000; // ~2,2 MB de imagen en base64 (el cliente manda ~200 KB)
-const LIMITE_POR_MINUTO = 12;
-// Rate limit en memoria por IP: es aproximado en serverless (cada instancia cuenta aparte),
-// pero frena scripts que martillan el endpoint durante la demo.
-const pedidos = new Map<string, number[]>();
-function superaLimite(ip: string) {
-  const ahora = Date.now();
-  const recientes = (pedidos.get(ip) ?? []).filter((t) => ahora - t < 60_000);
-  recientes.push(ahora);
-  pedidos.set(ip, recientes);
-  if (pedidos.size > 5000) pedidos.clear();
-  return recientes.length > LIMITE_POR_MINUTO;
-}
-function origenPermitido(req: Request) {
-  const origin = req.headers.get("origin");
-  if (!origin) return true; // pedidos sin Origin (curl, server) los limita el rate limit
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
-
 export async function POST(req: Request) {
-  if (!origenPermitido(req)) return Response.json({ error: "Origen no permitido" }, { status: 403 });
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  if (superaLimite(ip)) return Response.json({ error: "Demasiadas consultas, esperá un minuto." }, { status: 429 });
-
   let body: Entrada;
   try {
     body = (await req.json()) as Entrada;
@@ -99,11 +69,6 @@ export async function POST(req: Request) {
     return Response.json({ error: "JSON inválido" }, { status: 400 });
   }
   if (!Array.isArray(body.mensajes) || body.mensajes.length === 0) return Response.json({ error: "Faltan mensajes" }, { status: 400 });
-  body.mensajes = body.mensajes
-    .slice(-MAX_MENSAJES)
-    .filter((m) => (m.rol === "usuario" || m.rol === "asistente") && typeof m.texto === "string")
-    .map((m) => ({ rol: m.rol, texto: m.texto.slice(0, MAX_CHARS_MENSAJE) }));
-  if (body.imagen && (typeof body.imagen !== "string" || body.imagen.length > MAX_IMAGEN_CHARS)) body.imagen = undefined;
   const campoActivoId = body.campoActivoId ?? "el-ombu";
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
