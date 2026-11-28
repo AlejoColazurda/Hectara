@@ -254,7 +254,7 @@ function TusCampos({ onVerFicha, onVerTablero, onAbrirCampo, onCrearCampo }: { o
 
 // Inicio de un campo (como un "proyecto"): se pregunta sobre ese lote y abajo se ve
 // su información y los chats que lo tienen.
-function InicioCampo({ campoId, chats, onEnviar, seleccion, onSeleccion, onVerFicha, onVerTablero, onAbrirChat, onCrearCampo, ahora }: Props & { campoId: string }) {
+function InicioCampo({ campoId, chats, onEnviar, onSeleccion, onVerFicha, onVerTablero, onAbrirChat, onCrearCampo, ahora }: Props & { campoId: string }) {
   const campo = getCampo(campoId);
   const a = getArrendatario(campo.arrendatarioId);
   const contrato = contratos.find((k) => k.campoId === campoId);
@@ -269,37 +269,25 @@ function InicioCampo({ campoId, chats, onEnviar, seleccion, onSeleccion, onVerFi
   ];
 
   return (
-    <div className="h-full overflow-y-auto">
-      <section className="mx-auto flex max-w-[760px] flex-col items-center px-6 pb-10 pt-10 sm:pt-16">
-        <div className="mb-4 h-16 w-24 overflow-hidden rounded-xl border border-line shadow-sm">
-          <LoteSilueta campo={campo} className="h-full w-full" />
-        </div>
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
-          <MapPin size={12} className="text-brand" /> Campo
-        </p>
-        <h1 className="mt-1 text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[32px]">¿Qué querés saber de {campo.nombre}?</h1>
-        <p className="mt-2 text-center text-[14px] text-muted">
-          {campo.hectareas} ha · {campo.localidad} · lo alquila {a.nombre}
-        </p>
-
-        <Composer onEnviar={onEnviar} seleccion={seleccion} onSeleccion={onSeleccion} onNuevoCampo={onCrearCampo} className="mt-6" autoFocus />
-
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {sugerencias.map((x) => (
-            <button
-              key={x.texto}
-              onClick={() => onEnviar(x.texto)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink/85 hover:border-brand/40 hover:text-brand"
-            >
-              <span className="text-muted">{x.icon}</span>
-              {x.texto}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-t border-line bg-surface/60">
-        <div className="mx-auto grid max-w-[1040px] grid-cols-1 gap-6 px-6 py-10 lg:grid-cols-[1.4fr_1fr]">
+    <div className="flex h-full flex-col">
+      {/* Arriba, la información del campo a la vista; abajo, el chat fijo como en cualquier conversación */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1040px] space-y-6 px-6 py-6">
+          <header className="flex items-center gap-4">
+            <div className="h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-line shadow-sm">
+              <LoteSilueta campo={campo} className="h-full w-full" />
+            </div>
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
+                <MapPin size={12} className="text-brand" /> Campo
+              </p>
+              <h1 className="truncate text-[24px] font-semibold leading-tight tracking-tight">{campo.nombre}</h1>
+              <p className="text-[13.5px] text-muted">
+                {campo.hectareas} ha · {campo.localidad} · lo alquila {a.nombre}
+              </p>
+            </div>
+          </header>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="space-y-4">
             <SectionLabel>Información del campo</SectionLabel>
             <div className={cx("flex flex-wrap items-center gap-4 rounded-2xl border bg-surface p-5", s.ring)}>
@@ -346,7 +334,7 @@ function InicioCampo({ campoId, chats, onEnviar, seleccion, onSeleccion, onVerFi
           <div>
             <SectionLabel>Chats de este campo</SectionLabel>
             <div className="mt-3 space-y-2">
-              {propios.length === 0 && <p className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-faint">Todavía no hay chats. Lo que preguntes arriba se guarda acá.</p>}
+              {propios.length === 0 && <p className="rounded-xl border border-dashed border-line-strong p-4 text-sm text-faint">Todavía no hay chats. Lo que preguntes abajo se guarda acá.</p>}
               {propios.map((c) => (
                 <button key={c.id} onClick={() => onAbrirChat(c.id)} className="flex w-full items-start gap-2.5 rounded-xl border border-line bg-surface p-3 text-left hover:border-line-strong">
                   <MessageSquare size={15} className="mt-0.5 shrink-0 text-faint" />
@@ -361,8 +349,27 @@ function InicioCampo({ campoId, chats, onEnviar, seleccion, onSeleccion, onVerFi
               ))}
             </div>
           </div>
+          </div>
         </div>
-      </section>
+      </div>
+
+      <div className="mx-auto w-full max-w-[760px] px-4 pb-4 pt-2">
+        {/* En celular, una sola fila que se desliza para no comerse la pantalla */}
+        <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0 sm:pb-0">
+          {sugerencias.map((x) => (
+            <button
+              key={x.texto}
+              onClick={() => onEnviar(x.texto)}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] text-ink/85 hover:border-brand/40 hover:text-brand"
+            >
+              <span className="text-muted">{x.icon}</span>
+              {x.texto}
+            </button>
+          ))}
+        </div>
+        {/* Dentro de un campo, el chat es sobre ese campo */}
+        <Composer onEnviar={onEnviar} seleccion={[campoId]} onSeleccion={onSeleccion} onNuevoCampo={onCrearCampo} compact autoFocus />
+      </div>
     </div>
   );
 }

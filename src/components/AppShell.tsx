@@ -50,7 +50,11 @@ export default function AppShell() {
   // Campo en foco: solo cuando hay uno tildado; si no, TODOS (consulta general o suelta).
   const campoActivo = seleccion.length === 1 ? seleccion[0] : TODOS;
   const setCampoActivo = (id: string) => setSeleccionCruda(id === TODOS ? null : [id]);
-  const elegirCampos = (ids: string[]) => setSeleccionCruda(ids.length === campos.length ? null : ids);
+  const elegirCampos = (ids: string[]) => {
+    setSeleccionCruda(ids.length === campos.length ? null : ids);
+    // En la portada de un campo, elegir otros campos lleva a la consulta general con esa selección.
+    if (campoVista && !chatActivoId && !(ids.length === 1 && ids[0] === campoVista)) setCampoVista(null);
+  };
   const [fichaCampo, setFichaCampo] = useState<string | null>(null);
   const idRef = useRef(0);
   const nuevoId = (p = "m") => `${p}-${Date.now().toString(36)}-${++idRef.current}`;
