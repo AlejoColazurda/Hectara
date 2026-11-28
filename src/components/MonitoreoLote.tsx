@@ -101,10 +101,10 @@ export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, on
 
       {/* Vista del modo satélite: mes a mes o los tres inviernos lado a lado */}
       {modo === "satelite" && (
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-subtle p-1 text-[13px]">
+        <div className="mt-3 grid grid-cols-2 gap-1 whitespace-nowrap rounded-xl border border-line bg-subtle p-1 text-[12.5px] sm:text-[13px]">
           <button
             onClick={() => setComparar(false)}
-            className={cx("inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-medium", !comparar ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}
+            className={cx("inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-medium sm:px-3", !comparar ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}
           >
             <Satellite size={14} /> Mes a mes
           </button>
@@ -114,7 +114,7 @@ export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, on
               setReproduciendo(false);
             }}
             className={cx(
-              "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-semibold",
+              "inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-semibold sm:px-3",
               comparar ? "bg-brand text-white shadow-sm" : "border border-brand/30 bg-brand-soft text-brand hover:bg-brand hover:text-white",
             )}
           >

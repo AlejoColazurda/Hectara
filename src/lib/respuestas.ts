@@ -23,7 +23,10 @@ export type Tarjeta =
   | { tipo: "ficha"; campoId: string }
   | { tipo: "clima"; campoId: string }
   | { tipo: "mercado"; campoId: string }
-  | { tipo: "alquiler"; campoId: string };
+  | { tipo: "alquiler"; campoId: string }
+  | { tipo: "csv"; campoId: string; incluir: ContenidoCsv[]; variables?: VariablesContrato };
+
+export type ContenidoCsv = "balance" | "simulacion" | "ndvi";
 
 export interface Mensaje {
   id: string;
@@ -80,6 +83,8 @@ export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string, c
       return [`¿Cuánto es mi alquiler de ${campo.nombre} en dólares?`, "¿Qué penalidad en quintales conviene?"];
     case "alquiler":
       return ["¿Qué pasa si exijo reponer el 80%?", "Armá el anexo para el próximo contrato"];
+    case "csv":
+      return ["Armá el anexo para el próximo contrato", "Mostrame el tablero"];
     default:
       return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis campos"];
   }
@@ -91,6 +96,14 @@ export function responder(texto: string, campoActivoId: string, cat: Catalogo = 
   const campo = buscarCampo(cat, campoId);
   const d = diagnosticar(campo);
   const arr = buscarArr(cat, campo.arrendatarioId);
+
+  if (/csv|scv|excel|planilla de datos|exporta|descarg|archivo/.test(t)) {
+    return {
+      texto: `Te descargué un **archivo CSV** de ${campo.nombre} con el balance de nutrientes, la simulación del contrato y el historial de índice verde. Ya se descargó: abrilo con Excel.`,
+      tarjeta: { tipo: "csv", campoId, incluir: ["balance", "simulacion", "ndvi"], variables: { ...VARIABLES_RECOMENDADAS } },
+      sugerencias: ["Armá el anexo para el próximo contrato", "Mostrame el tablero"],
+    };
+  }
 
   if (/anexo|clausula|contrato nuevo|blind/.test(t)) {
     return {

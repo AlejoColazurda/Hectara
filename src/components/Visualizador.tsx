@@ -29,7 +29,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
 
   return (
     <div className="flex h-full">
-      <button onClick={onIrAlChat} className="group flex w-10 shrink-0 flex-col items-center gap-3 border-r border-line bg-subtle pt-3 text-faint hover:text-muted" aria-label="Volver al chat">
+      <button onClick={onIrAlChat} className="group hidden w-10 shrink-0 flex-col items-center gap-3 border-r border-line bg-subtle pt-3 text-faint hover:text-muted md:flex" aria-label="Volver al chat">
         <ChevronRight size={16} className="rotate-180" />
         <span className="text-[11px] font-medium tracking-wide [writing-mode:vertical-rl] rotate-180">Chat IA</span>
       </button>
@@ -83,7 +83,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                         </linearGradient>
                       </defs>
                       <CartesianGrid stroke="#E4E1D6" vertical={false} />
-                      <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "#8A8F86" }} interval={2} tickLine={false} axisLine={false} />
+                      <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "#8A8F86" }} interval="preserveStartEnd" minTickGap={14} tickLine={false} axisLine={false} />
                       <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tick={{ fontSize: 11, fill: "#8A8F86" }} tickLine={false} axisLine={false} />
                       <Tooltip
                         formatter={(v) => [fmtNum(Number(v), 2), "NDVI"]}

@@ -76,6 +76,31 @@ export function construirTools(CAMPO_IDS: string[]) {
       parameters: { type: "object", properties: { campo_id: { type: "string", enum: CAMPO_IDS } }, required: ["campo_id"] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "exportar_csv",
+      description:
+        "Genera y descarga automáticamente un archivo CSV (abre en Excel) con datos del campo. Usala cuando pidan un archivo, CSV, Excel, planilla o exportar/descargar datos. Si piden la simulación, pasá también las condiciones.",
+      parameters: {
+        type: "object",
+        properties: {
+          campo_id: { type: "string", enum: CAMPO_IDS },
+          incluir: {
+            type: "array",
+            items: { type: "string", enum: ["balance", "simulacion", "ndvi"] },
+            description: "Qué secciones incluir: balance de nutrientes, simulación del contrato y/o historial de índice verde (NDVI). Si no está claro, incluí las tres.",
+          },
+          reposicion_exigida_pct: { type: "number" },
+          rotacion_graminea: { type: "boolean" },
+          cobertura_invierno: { type: "boolean" },
+          plazo_campanias: { type: "number" },
+          penalidad_qq_ha: { type: "number" },
+        },
+        required: ["campo_id"],
+      },
+    },
+  },
   ];
 }
 
@@ -115,6 +140,23 @@ export async function ejecutarHerramienta(nombre: string, args: Args, cat: Catal
           usd_por_quintal_soja: m.usdPorQqSoja,
           nota: m.pizarra ? undefined : "La pizarra de Rosario no respondió.",
         },
+      };
+    }
+    case "exportar_csv": {
+      const validas = ["balance", "simulacion", "ndvi"] as const;
+      const pedidas = Array.isArray(args.incluir) ? args.incluir.filter((x): x is (typeof validas)[number] => (validas as readonly unknown[]).includes(x)) : [];
+      const incluir = pedidas.length ? [...new Set(pedidas)] : [...validas];
+      const variables: VariablesContrato = {
+        ...VARIABLES_RECOMENDADAS,
+        reposicionExigidaPct: num(args.reposicion_exigida_pct, VARIABLES_RECOMENDADAS.reposicionExigidaPct, 0, 100),
+        rotacionGraminea: bool(args.rotacion_graminea, VARIABLES_RECOMENDADAS.rotacionGraminea),
+        coberturaInvierno: bool(args.cobertura_invierno, VARIABLES_RECOMENDADAS.coberturaInvierno),
+        plazoCampanias: Math.round(num(args.plazo_campanias, VARIABLES_RECOMENDADAS.plazoCampanias, 1, 5)),
+        penalidadQqHa: num(args.penalidad_qq_ha, VARIABLES_RECOMENDADAS.penalidadQqHa, 0, 20),
+      };
+      return {
+        tarjeta: { tipo: "csv", campoId, incluir, variables: incluir.includes("simulacion") ? variables : undefined },
+        datos: { campo: campo.nombre, secciones: incluir, nota: "El archivo CSV se descarga solo en el navegador de la dueña apenas respondas. Decile en una oración que ya se descargó y qué incluye. No menciones botones." },
       };
     }
     case "comparar_con_alquiler": {
