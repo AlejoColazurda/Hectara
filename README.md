@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<p align="center">
+  <img src="public/marca/lockup-horizontal-light.svg" alt="Hectara" width="260" />
+</p>
 
-## Getting Started
+<p align="center"><strong>Hectara mide cuánto suelo, en dólares, pierde el dueño que alquila su campo, y le da las herramientas para cuidarlo en el próximo contrato.</strong></p>
 
-First, run the development server:
+<p align="center">
+  <a href="https://hectara.vercel.app">hectara.vercel.app</a> · Aleph Hackathon Rosario 2026 · track Finanzas / Legal Agro
+</p>
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## El problema
+
+Cerca del 70% del campo agrícola argentino se trabaja alquilado. Con cada cosecha el arrendatario se lleva nutrientes del suelo y repone en promedio solo un ~40%. El dueño cobra el alquiler, pero pierde capital en suelo sin verlo y casi nunca tiene cómo demostrarlo. Solo ~20% de los productores hace análisis de suelo.
+
+## Qué hace Hectara
+
+**Cuánto pierde, en dólares**
+- Balance de nutrientes (N, P, K, S) por campaña: lo que extrajo la cosecha según cultivo y rinde contra lo que se repuso con fertilizante.
+- Lo traduce a US$ por hectárea y US$ por lote, con un puntaje de salud del suelo de 0 a 100 y semáforo.
+- Compara esa pérdida con lo que el dueño cobra de alquiler.
+
+**Cómo está el campo**
+- **Satélite:** imágenes reales de la NASA (Harmonized Landsat Sentinel-2, HLS) e historial de índice verde (NDVI) de 36 meses, que muestran rotación, monocultivo y meses de suelo pelado. Incluye la vista "Comparar inviernos".
+- **Fotos del lote:** la IA reconoce el cultivo y lo que se ve; la cobertura viva y el suelo expuesto se miden píxel por píxel sobre la foto.
+- **Arrendatario:** un puntaje según cómo dejó el campo cada campaña.
+
+**Las herramientas para el próximo contrato**
+- **Simulador** de condiciones: reposición exigida, rotación con gramíneas, cobertura de invierno, penalidad en quintales y plazo. Muestra cuánto recupera el dueño y el puntaje proyectado.
+- **Anexo de custodia de suelo** descargable en PDF, con respaldo en la Ley 13.246, art. 8 (prohíbe la explotación irracional que agote el suelo).
+
+**Simple de usar**
+- Un chat con IA, como hablar con un asesor agro-financiero. Responde en español rioplatense y deja tarjetas con el detalle (diagnóstico, simulación, anexo, clima, mercado, Excel).
+- Un visualizador para ver un campo en detalle o comparar el rendimiento de varios campos tildados, sin pasar por el chat.
+- Alta de campos reales paso a paso con la IA o con un formulario con mapa satelital para dibujar el lote y medir las hectáreas.
+- Tareas programadas que la IA ejecuta sola (por ejemplo, alertas de clima o de mercado).
+- Cuenta con Google (Clerk) y datos por usuario, o "Probar sin cuenta".
+
+## Cómo funciona
+
+```
+Usuario ──► Chat (Next.js) ──► /api/chat ──► IA de Meta (tool calling)
+                                   │               │
+                                   │               ▼
+                                   │      herramientas del motor
+                                   │      (diagnosticar, simular, anexo,
+                                   │       clima, mercado, crear campo, Excel)
+                                   ▼
+                       motor determinístico en TypeScript
+                       (src/lib/agronomy.ts): toda cuenta de kg y US$
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **La IA conversa, el motor calcula.** El modelo de Meta decide qué herramienta usar y explica el resultado; todos los números (kg, US$, %, puntajes) salen de fórmulas fijas en `src/lib/agronomy.ts`. Si la IA no responde, hay un modo respaldo con respuestas armadas y los mismos números.
+- **Fotos:** el modelo de visión de Meta describe el lote; la cobertura se mide en el navegador por cromaticidad verde (`src/lib/sueloPixeles.ts`), sin dibujar nada sobre la imagen.
+- **Datos por usuario:** en un archivo privado de Vercel Blob (`usuarios/<userId>.json`); en modo demo, en el navegador.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Fuentes de datos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Dato | Fuente |
+|---|---|
+| Imágenes satelitales | NASA GIBS · HLS (Landsat + Sentinel-2) |
+| Clima, pronóstico y lluvia histórica | Open-Meteo |
+| Precios de granos (pizarra) | Bolsa de Comercio de Rosario |
+| Dólar oficial | BCRA |
+| Ubicación de localidades | Open-Meteo Geocoding |
+| Extracción de nutrientes (soja, maíz, trigo, girasol) | Brief del equipo (Redalyc) |
 
-## Learn More
+## Stack
 
-To learn more about Next.js, take a look at the following resources:
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · IA de Meta (API compatible con OpenAI, tool calling y visión) · Clerk · Vercel Blob · Recharts · Leaflet · ExcelJS · jsPDF · íconos Lucide.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Correr el proyecto
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # build de producción
+npm run lint
+```
 
-## Deploy on Vercel
+Variables de entorno (en `.env.local`, o `vercel env pull` si el proyecto está vinculado):
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Variable | Para qué |
+|---|---|
+| `META_API_KEY` | IA de Meta (chat y análisis de fotos). Sin ella, el chat responde en modo respaldo. |
+| `META_MODEL`, `META_API_URL` | Opcionales: modelo y endpoint de Meta. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Inicio de sesión con Clerk. |
+| `BLOB_READ_WRITE_TOKEN` | Guardado de datos por usuario en Vercel Blob. |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Estructura
+
+```
+src/
+  app/
+    api/chat/          chat con IA y tool calling
+    api/analizar-foto/ lectura de fotos del lote (visión)
+    api/datos/         clima y mercado
+    api/satelite/      imágenes satelitales NASA
+    api/mis-datos/     datos por usuario (Clerk + Blob)
+  components/          chat, visualizador, monitoreo, tablero, tarjetas
+  lib/
+    agronomy.ts        motor agronómico y financiero (todas las cuentas)
+    herramientas.ts    herramientas que usa la IA
+    anexo.ts, anexoPdf.ts   cláusulas y PDF del anexo
+    sueloPixeles.ts    medición de cobertura en fotos
+  data/campos.ts       campos de ejemplo
+public/marca/          logo, isotipo y loader
+```
+
+## Datos provisorios
+
+- Los campos de ejemplo (El Ombú, La Esperanza, San Ramón) y sus arrendatarios tienen datos ficticios para la demo.
+- Los precios de reposición por kg de nutriente y los coeficientes de extracción de los cultivos que no son soja, maíz, trigo o girasol son **provisorios**: falta que los valide un agrónomo.
+- El anexo es un borrador: hay que revisarlo con un abogado antes de firmar.
