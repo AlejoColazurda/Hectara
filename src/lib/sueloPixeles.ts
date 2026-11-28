@@ -1,11 +1,10 @@
-// Mide en la foto, píxel por píxel, dónde hay planta viva y dónde suelo expuesto.
-// Complementa la lectura de Meta: la IA dice qué cultivo y qué pasa; esto marca TODO el suelo
-// visible (entre surcos, manchones) y da una cobertura medida en vez de estimada.
+// Mide en la foto, píxel por píxel, cuánto es planta viva y cuánto suelo expuesto.
+// Complementa la lectura de Meta: la IA dice qué cultivo y qué pasa; esto cuenta TODO el suelo
+// visible (entre surcos, manchones) y da una cobertura medida en vez de estimada. No dibuja nada.
 // Corre en el navegador, sin API. Es una clasificación por color: sirve para fotos a cielo
 // abierto de lotes; con sombras fuertes o paja muy clara puede confundir algo de suelo y rastrojo.
 
 export interface MedicionSuelo {
-  mascara: string; // PNG transparente con el suelo pintado, mismo encuadre que la foto
   coberturaPct: number; // planta viva sobre el terreno visible
   sueloPct: number; // suelo expuesto sobre el terreno visible
 }
@@ -57,26 +56,16 @@ export async function medirSuelo(src: string): Promise<MedicionSuelo | null> {
       }
     }
 
-    // 3) Contar y pintar solo debajo del horizonte.
+    // 3) Contar solo debajo del horizonte.
     let verde = 0;
     let suelo = 0;
-    const salida = ctx.createImageData(w, h);
-    const o = salida.data;
     for (let k = horizonte * w; k < clase.length; k++) {
       if (clase[k] === 1) verde++;
-      else if (clase[k] === 2) {
-        suelo++;
-        const i = k * 4;
-        o[i] = 245;
-        o[i + 1] = 158;
-        o[i + 2] = 11;
-        o[i + 3] = 150;
-      }
+      else if (clase[k] === 2) suelo++;
     }
     const terreno = verde + suelo;
     if (terreno < w * h * 0.08) return null; // casi no hay terreno visible: no es una foto de lote
-    ctx.putImageData(salida, 0, 0);
-    return { mascara: c.toDataURL("image/png"), coberturaPct: Math.round((verde / terreno) * 100), sueloPct: Math.round((suelo / terreno) * 100) };
+    return { coberturaPct: Math.round((verde / terreno) * 100), sueloPct: Math.round((suelo / terreno) * 100) };
   } catch {
     return null;
   }

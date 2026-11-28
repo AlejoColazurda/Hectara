@@ -80,14 +80,3 @@ body {
 .animate-fade-up {
   animation: fade-up 0.25s ease-out both;
 }
-
-/* Monitoreo: barrido de la IA sobre la foto y aparición de las zonas detectadas */
-@keyframes escaneo {
-  from { top: 0%; opacity: 1; }
-  90% { opacity: 1; }
-  to { top: 100%; opacity: 0; }
-}
-@keyframes aparecer {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: none; }
-}
