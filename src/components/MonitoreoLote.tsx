@@ -99,6 +99,30 @@ export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, on
         </div>
       </div>
 
+      {/* Vista del modo satélite: mes a mes o los tres inviernos lado a lado */}
+      {modo === "satelite" && (
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-subtle p-1 text-[13px]">
+          <button
+            onClick={() => setComparar(false)}
+            className={cx("inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-medium", !comparar ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}
+          >
+            <Satellite size={14} /> Mes a mes
+          </button>
+          <button
+            onClick={() => {
+              setComparar(true);
+              setReproduciendo(false);
+            }}
+            className={cx(
+              "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 font-semibold",
+              comparar ? "bg-brand text-white shadow-sm" : "border border-brand/30 bg-brand-soft text-brand hover:bg-brand hover:text-white",
+            )}
+          >
+            <Columns3 size={14} /> Comparar inviernos
+          </button>
+        </div>
+      )}
+
       {/* Visor */}
       <div className="mt-3 overflow-hidden rounded-xl border border-line bg-[#1d241e]">
         {modo === "satelite" && !comparar && <VistaSatelite campo={campo} mes={iso} ndvi={punto.ndvi} etiqueta={`${mesLargo(iso)} · ${punto.cultivo}`} />}
@@ -119,7 +143,7 @@ export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, on
       <div className="mt-2 flex min-h-[20px] flex-wrap items-center justify-between gap-2 text-[11.5px] text-faint">
         {modo === "satelite" ? (
           comparar ? (
-            <span>Mismo mes (julio) en tres inviernos seguidos: el lote siempre sin cobertura.</span>
+            <span className="text-[12.5px] font-medium text-ink">Julio de 2023, 2024 y 2025: tres inviernos seguidos con el lote sin cobertura.</span>
           ) : (
             <span>
               Imagen real NASA HLS (Landsat / Sentinel-2) · NDVI <span className="font-semibold text-ink">{fmtNum(punto.ndvi, 2)}</span>
@@ -127,11 +151,6 @@ export default function MonitoreoLote({ campoId, registrosUsuario, onAgregar, on
           )
         ) : (
           <span>{registro ? `${registro.camara} · ${mesLargo(registro.mes)}` : "Sin registros hasta este mes"}</span>
-        )}
-        {modo === "satelite" && (
-          <button onClick={() => setComparar((v) => !v)} className={cx("inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium", comparar ? "bg-brand text-white" : "text-brand hover:bg-brand-soft")}>
-            <Columns3 size={12} /> {comparar ? "Volver" : "Comparar inviernos"}
-          </button>
         )}
       </div>
 
