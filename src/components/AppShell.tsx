@@ -45,7 +45,7 @@ export default function AppShell() {
   const [creandoCampo, setCreandoCampo] = useState(false);
   const [pensando, setPensando] = useState(false);
   // Campos tildados en el selector. null = todos (incluye los que se creen después); [] = consulta suelta.
-  const [seleccionCruda, setSeleccionCruda] = useState<string[] | null>(null);
+  const [seleccionCruda, setSeleccionCruda] = useState<string[] | null>([]); // arranca sin campos tildados
   const seleccion = seleccionCruda ? seleccionCruda.filter((id) => campos.some((c) => c.id === id)) : campos.map((c) => c.id);
   // Campo en foco: solo cuando hay uno tildado; si no, TODOS (consulta general o suelta).
   const campoActivo = seleccion.length === 1 ? seleccion[0] : TODOS;
@@ -237,7 +237,7 @@ export default function AppShell() {
   };
 
   const nuevoChat = () => {
-    setCampoActivo(TODOS);
+    setSeleccionCruda([]); // inicio limpio: sin campos tildados
     setChatActivoId(null);
     setCampoVista(null);
     irAlChat();
