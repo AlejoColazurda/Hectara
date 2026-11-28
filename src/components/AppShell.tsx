@@ -2,7 +2,7 @@
 
 import { Menu, MessageSquarePlus, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
+import { campos, construirCampo, getCampo, registrarCreados, type CamposCreados, type NuevoCampoInput } from "@/data/campos";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { FRECUENCIAS, VACIO, cargar, chatsDeEjemplo, guardar, sinImagenes, tareasDeEjemplo, type Chat, type Frecuencia, type Guardado, type Tarea } from "@/lib/almacen";
 import Bienvenida from "./Bienvenida";
@@ -14,6 +14,7 @@ import type { ImagenAdjunta } from "./Composer";
 import FichaArrendatario from "./FichaArrendatario";
 import NuevoCampo from "./NuevoCampo";
 import { ContratosView, ScoringView } from "./Secciones";
+import { TODOS } from "./SelectorCampo";
 import Sidebar, { type Seccion } from "./Sidebar";
 import Tareas from "./Tareas";
 import Visualizador from "./Visualizador";
@@ -41,7 +42,13 @@ export default function AppShell() {
   const [ejecutando, setEjecutando] = useState<string | null>(null);
   const [creandoCampo, setCreandoCampo] = useState(false);
   const [pensando, setPensando] = useState(false);
-  const [campoActivo, setCampoActivo] = useState("el-ombu");
+  // Campos tildados en el selector. null = todos (incluye los que se creen después); [] = consulta suelta.
+  const [seleccionCruda, setSeleccionCruda] = useState<string[] | null>(null);
+  const seleccion = seleccionCruda ? seleccionCruda.filter((id) => campos.some((c) => c.id === id)) : campos.map((c) => c.id);
+  // Campo en foco: solo cuando hay uno tildado; si no, TODOS (consulta general o suelta).
+  const campoActivo = seleccion.length === 1 ? seleccion[0] : TODOS;
+  const setCampoActivo = (id: string) => setSeleccionCruda(id === TODOS ? null : [id]);
+  const elegirCampos = (ids: string[]) => setSeleccionCruda(ids.length === campos.length ? null : ids);
   const [fichaCampo, setFichaCampo] = useState<string | null>(null);
   const idRef = useRef(0);
   const nuevoId = (p = "m") => `${p}-${Date.now().toString(36)}-${++idRef.current}`;
@@ -162,6 +169,7 @@ export default function AppShell() {
     const chatId = chat.id;
     setChatActivoId(chatId);
     const campoConsulta = chat.campoId ?? campoActivo;
+    const camposConsulta = chat.campoId ? [chat.campoId] : seleccion;
 
     const msgUsuario: Mensaje = { id: nuevoId(), rol: "usuario", texto, imagen: imagen?.dataUrl };
     const historial = [...chat.mensajes, msgUsuario];
@@ -174,7 +182,7 @@ export default function AppShell() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // La imagen viaja solo en el último mensaje; los campos creados viajan para que la IA los conozca.
-        body: JSON.stringify({ campoActivoId: campoConsulta, imagen: imagen?.dataUrl, creados, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
+        body: JSON.stringify({ campoActivoId: campoConsulta, campoIds: camposConsulta, imagen: imagen?.dataUrl, creados, mensajes: historial.map(({ rol, texto }) => ({ rol, texto })) }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       r = await res.json();
@@ -183,8 +191,9 @@ export default function AppShell() {
       r = { ...responder(texto, campoConsulta), fuente: "respaldo" };
     }
 
-    const campoId = r.tarjeta?.campoId ?? campoConsulta;
-    setCampoActivo(campoId);
+    const campoId = r.tarjeta?.campoId ?? (campoConsulta === TODOS ? campos[0].id : campoConsulta);
+    // En una consulta general el selector se queda en "Todos mis campos".
+    if (campoConsulta !== TODOS) setCampoActivo(campoId);
     agregarMensaje(chatId, { id: nuevoId(), rol: "asistente", ...r });
     setPensando(false);
     if (r.tarjeta?.tipo === "ficha") setFichaCampo(campoId);
@@ -218,6 +227,7 @@ export default function AppShell() {
   };
 
   const nuevoChat = () => {
+    setCampoActivo(TODOS);
     setChatActivoId(null);
     setCampoVista(null);
     irAlChat();
@@ -415,8 +425,8 @@ export default function AppShell() {
             <ChatView
               mensajes={mensajes}
               pensando={pensando}
-              campoActivo={campoActivo}
-              onCampo={setCampoActivo}
+              seleccion={seleccion}
+              onSeleccion={elegirCampos}
               onEnviar={(t, img) => enviar(t, img)}
               onVerTablero={verTablero}
               onVerFicha={setFichaCampo}
@@ -431,8 +441,8 @@ export default function AppShell() {
           )}
           {seccion === "chat" && vista === "visualizador" && (
             <Visualizador
-              campoId={campoActivo}
-              onCampo={setCampoActivo}
+              seleccion={seleccion}
+              onSeleccion={elegirCampos}
               onIrAlChat={() => setVista("chat")}
               onPreguntar={(t) => enviar(t)}
               registros={registros}

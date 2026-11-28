@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, Landmark, Leaf, Percent, Scale, TrendingDown, WavesHorizontal } from "lucide-react";
+import { ChevronRight, FileText, Landmark, Layers, Leaf, Percent, Scale, TrendingDown, WavesHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getArrendatario, getCampo } from "@/data/campos";
@@ -8,12 +8,13 @@ import { VARIABLES_BASE } from "@/lib/respuestas";
 import { TarjetaAlquiler, TarjetaClima, TarjetaMercado } from "./DatosExternos";
 import type { RegistroCamara } from "@/data/monitoreo";
 import MonitoreoLote from "./MonitoreoLote";
-import SelectorCampo from "./SelectorCampo";
+import ResumenCampos from "./ResumenCampos";
+import SelectorCampo, { etiquetaSeleccion } from "./SelectorCampo";
 import { Badge, Card, SEMAFORO_STYLE, ScoreRing, SemaforoLuces, cx } from "./ui";
 
 interface Props {
-  campoId: string;
-  onCampo: (id: string) => void;
+  seleccion: string[]; // campos tildados: uno muestra su detalle; varios o ninguno, el tablero general
+  onSeleccion: (ids: string[]) => void;
   onIrAlChat: () => void;
   onPreguntar: (texto: string) => void;
   registros: RegistroCamara[];
@@ -22,7 +23,44 @@ interface Props {
   onNuevoCampo: () => void;
 }
 
-export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro, onNuevoCampo }: Props) {
+export default function Visualizador(props: Props) {
+  if (props.seleccion.length === 1) return <VistaCampo {...props} campoId={props.seleccion[0]} />;
+  return <VistaGeneral {...props} />;
+}
+
+// Tablero de rendimiento de los campos tildados, sin pasar por el chat.
+function VistaGeneral({ seleccion, onSeleccion, onIrAlChat, onNuevoCampo }: Props) {
+  return (
+    <div className="flex h-full">
+      <button onClick={onIrAlChat} className="group hidden w-10 shrink-0 flex-col items-center gap-3 border-r border-line bg-subtle pt-3 text-faint hover:text-muted md:flex" aria-label="Volver al chat">
+        <ChevronRight size={16} className="rotate-180" />
+        <span className="text-[11px] font-medium tracking-wide [writing-mode:vertical-rl] rotate-180">Chat IA</span>
+      </button>
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1180px] space-y-5 px-6 py-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-faint">Visualizador · rendimiento</p>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight">{etiquetaSeleccion(seleccion)}</h1>
+            </div>
+            <SelectorCampo seleccion={seleccion} onSeleccion={onSeleccion} onNuevo={onNuevoCampo} />
+          </div>
+          {seleccion.length === 0 ? (
+            <Card className="flex flex-col items-center gap-2 px-6 py-14 text-center">
+              <Layers size={22} className="text-faint" />
+              <p className="font-semibold">No hay campos tildados</p>
+              <p className="max-w-sm text-[13px] text-muted">Tildá uno o varios campos en el selector para ver su rendimiento comparado.</p>
+            </Card>
+          ) : (
+            <ResumenCampos ids={seleccion} onCampo={(id) => onSeleccion([id])} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function VistaCampo({ campoId, onSeleccion, onIrAlChat, onPreguntar, registros, onAgregarRegistro, onBorrarRegistro, onNuevoCampo }: Props & { campoId: string }) {
   const campo = getCampo(campoId);
   const d = useMemo(() => diagnosticar(campo), [campo]);
   const arr = getArrendatario(campo.arrendatarioId);
@@ -44,7 +82,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                 {campo.nombre} <span className="font-normal text-faint">· {campo.hectareas} ha · {campo.localidad}</span>
               </h1>
             </div>
-            <SelectorCampo value={campoId} onChange={onCampo} onNuevo={onNuevoCampo} />
+            <SelectorCampo seleccion={[campoId]} onSeleccion={onSeleccion} onNuevo={onNuevoCampo} />
           </div>
 
           {/* Arriba: indicadores y NDVI a la izquierda; monitoreo del lote (satélite y cámaras) a la derecha */}

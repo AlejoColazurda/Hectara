@@ -11,8 +11,8 @@ export interface ImagenAdjunta {
 
 interface Props {
   onEnviar: (texto: string, imagen?: ImagenAdjunta) => void;
-  campoActivo: string;
-  onCampo: (id: string) => void;
+  seleccion: string[];
+  onSeleccion: (ids: string[]) => void;
   onNuevoCampo?: () => void;
   className?: string;
   compact?: boolean;
@@ -59,14 +59,14 @@ async function reducirImagen(file: File): Promise<string> {
   }
 }
 
-export default function Composer({ onEnviar, campoActivo, onCampo, onNuevoCampo, className, compact, autoFocus }: Props) {
+export default function Composer({ onEnviar, seleccion, onSeleccion, onNuevoCampo, className, compact, autoFocus }: Props) {
   const [texto, setTexto] = useState("");
   const [imagen, setImagen] = useState<ImagenAdjunta>();
   const [escuchando, setEscuchando] = useState(false);
   const [vozDisponible, setVozDisponible] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<Reconocimiento | null>(null);
-  const campo = campos.find((c) => c.id === campoActivo) ?? campos[0];
+  const unico = seleccion.length === 1 ? campos.find((c) => c.id === seleccion[0]) : undefined;
 
   useEffect(() => {
     // Se detecta después de montar para no desincronizar el HTML del servidor.
@@ -143,7 +143,7 @@ export default function Composer({ onEnviar, campoActivo, onCampo, onNuevoCampo,
           }
         }}
         rows={compact ? 1 : 2}
-        placeholder={escuchando ? "Te escucho…" : imagen ? "Contame qué querés saber de esta planilla…" : `Preguntá algo sobre ${campo.nombre} o tus otros campos…`}
+        placeholder={escuchando ? "Te escucho…" : imagen ? "Contame qué querés saber de esta planilla…" : unico ? `Preguntá algo sobre ${unico.nombre}…` : seleccion.length ? "Preguntá algo sobre tus campos…" : "Preguntá lo que quieras…"}
         className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] outline-none placeholder:text-faint"
       />
       <div className="flex items-center gap-2 px-3 pb-3 pt-1">
@@ -159,7 +159,7 @@ export default function Composer({ onEnviar, campoActivo, onCampo, onNuevoCampo,
         </button>
         <div className="flex-1" />
 
-        <SelectorCampo value={campoActivo} onChange={onCampo} variante="pill" abreHacia="arriba" onNuevo={onNuevoCampo} />
+        <SelectorCampo seleccion={seleccion} onSeleccion={onSeleccion} variante="pill" abreHacia="arriba" onNuevo={onNuevoCampo} />
 
         {vozDisponible && (
           <button

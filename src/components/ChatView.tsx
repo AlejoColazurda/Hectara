@@ -12,8 +12,8 @@ import { Badge, LoteSilueta, SEMAFORO_STYLE, SectionLabel, cx } from "./ui";
 interface Props {
   mensajes: Mensaje[];
   pensando: boolean;
-  campoActivo: string;
-  onCampo: (id: string) => void;
+  seleccion: string[];
+  onSeleccion: (ids: string[]) => void;
   onEnviar: (texto: string, imagen?: ImagenAdjunta) => void;
   onVerTablero: (campoId: string) => void;
   onVerFicha: (campoId: string) => void;
@@ -34,7 +34,7 @@ const SUGERENCIAS = [
 ];
 
 export default function ChatView(props: Props) {
-  const { mensajes, pensando, campoActivo, onCampo, onEnviar, onVerTablero, onVerFicha, campoVista, chats, onAbrirChat, onAbrirCampo, onCrearCampo, ahora } = props;
+  const { mensajes, pensando, seleccion, onSeleccion, onEnviar, onVerTablero, onVerFicha, campoVista, chats, onAbrirChat, onAbrirCampo, onCrearCampo, ahora } = props;
   const finRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -69,7 +69,7 @@ export default function ChatView(props: Props) {
             </span>
           </button>
 
-          <Composer onEnviar={onEnviar} campoActivo={campoActivo} onCampo={onCampo} onNuevoCampo={onCrearCampo} className="mt-6" autoFocus />
+          <Composer onEnviar={onEnviar} seleccion={seleccion} onSeleccion={onSeleccion} onNuevoCampo={onCrearCampo} className="mt-6" autoFocus />
 
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {SUGERENCIAS.map((s) => (
@@ -159,7 +159,7 @@ export default function ChatView(props: Props) {
         </div>
       </div>
       <div className="mx-auto w-full max-w-[760px] px-6 pb-5">
-        <Composer onEnviar={onEnviar} campoActivo={campoActivo} onCampo={onCampo} onNuevoCampo={props.onCrearCampo} compact />
+        <Composer onEnviar={onEnviar} seleccion={seleccion} onSeleccion={onSeleccion} onNuevoCampo={props.onCrearCampo} compact />
         <p className="mt-2 text-center text-[11px] text-faint">Los US$ y el puntaje salen de fórmulas fijas, no de la IA. Revisá los anexos antes de firmar.</p>
       </div>
     </div>
@@ -258,7 +258,7 @@ function TusCampos({ onVerFicha, onVerTablero, onAbrirCampo, onCrearCampo }: { o
 
 // Inicio de un campo (como un "proyecto"): se pregunta sobre ese lote y abajo se ve
 // su información y los chats que lo tienen.
-function InicioCampo({ campoId, chats, onEnviar, onCampo, onVerFicha, onVerTablero, onAbrirChat, onCrearCampo, ahora }: Props & { campoId: string }) {
+function InicioCampo({ campoId, chats, onEnviar, seleccion, onSeleccion, onVerFicha, onVerTablero, onAbrirChat, onCrearCampo, ahora }: Props & { campoId: string }) {
   const campo = getCampo(campoId);
   const a = getArrendatario(campo.arrendatarioId);
   const contrato = contratos.find((k) => k.campoId === campoId);
@@ -286,7 +286,7 @@ function InicioCampo({ campoId, chats, onEnviar, onCampo, onVerFicha, onVerTable
           {campo.hectareas} ha · {campo.localidad} · lo alquila {a.nombre}
         </p>
 
-        <Composer onEnviar={onEnviar} campoActivo={campoId} onCampo={onCampo} onNuevoCampo={onCrearCampo} className="mt-6" autoFocus />
+        <Composer onEnviar={onEnviar} seleccion={seleccion} onSeleccion={onSeleccion} onNuevoCampo={onCrearCampo} className="mt-6" autoFocus />
 
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {sugerencias.map((x) => (

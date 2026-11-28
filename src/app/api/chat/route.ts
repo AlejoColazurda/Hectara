@@ -11,6 +11,7 @@ const MAX_VUELTAS = 4;
 interface Entrada {
   mensajes: { rol: "usuario" | "asistente"; texto: string }[];
   campoActivoId?: string;
+  campoIds?: string[]; // campos tildados en el selector: todos, algunos o ninguno
   imagen?: string; // data URL (jpeg/png) de una planilla o factura, solo para el último mensaje
   creados?: Partial<CamposCreados>; // campos que la dueña creó en su navegador
 }
@@ -27,7 +28,7 @@ interface ToolCall {
   function: { name: string; arguments: string };
 }
 
-function systemPrompt(campoActivoId: string, cat: Catalogo) {
+function systemPrompt(campoActivoId: string, cat: Catalogo, general = false, tildados?: string[]) {
   const lista = cat.campos
     .map((c) => `- ${c.nombre} (id ${c.id}): ${c.hectareas} ha en ${c.localidad}, lo alquila ${cat.arrendatarios.find((a) => a.id === c.arrendatarioId)?.nombre ?? "sin datos"}`)
     .join("\n");
@@ -43,7 +44,7 @@ Qué es Hectara y para qué sirve (usalo cuando te pregunten quién sos, qué ha
 
 Hablás con ${propietaria.nombre}, la dueña. Sus campos:
 ${lista}
-Campo en foco ahora: ${campoActivoId}.
+${!general ? `Campo en foco ahora: ${campoActivoId}.` : tildados && tildados.length === 0 ? "Consulta suelta: la dueña destildó todos los campos. Respondé la pregunta en general, sin tomar ningún campo de referencia; usá las herramientas de un campo solo si lo nombra." : tildados && tildados.length < cat.campos.length ? `La dueña tildó solo estos campos: ${tildados.map((id) => cat.campos.find((c) => c.id === id)?.nombre ?? id).join(", ")} (ids ${tildados.join(", ")}). Respondé sobre esos (comparar, cuál está peor, total), consultando cada uno con las herramientas; no sumes los otros salvo que los pida.` : "Consulta general: no hay un campo en foco. Si la pregunta es sobre un campo puntual, usá su id; si es sobre todos (comparar, cuál está peor, total), consultá cada campo con las herramientas."}
 
 Reglas:
 - Español rioplatense (vos), tono de asesor financiero-agro: claro, concreto, sin vueltas. Máximo 3 oraciones cortas.
@@ -125,7 +126,10 @@ export async function POST(req: Request) {
     contratos: [...contratos, ...lista<Catalogo["contratos"][number]>(body.creados?.contratos)],
   };
   const tools = construirTools(cat.campos.map((c) => c.id));
-  const campoActivoId = cat.campos.some((c) => c.id === body.campoActivoId) ? body.campoActivoId! : "el-ombu";
+  // "todos" (o sin campo) = consulta general: no hay campo en foco; las herramientas piden el campo_id.
+  const tildados = Array.isArray(body.campoIds) ? body.campoIds.filter((id) => cat.campos.some((c) => c.id === id)) : undefined;
+  const general = tildados ? tildados.length !== 1 : !cat.campos.some((c) => c.id === body.campoActivoId);
+  const campoActivoId = !general ? (tildados?.[0] ?? body.campoActivoId!) : (tildados?.[0] ?? cat.campos[0].id);
   const ultimo = [...body.mensajes].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
   const respaldo = (motivo: string) => {
     console.warn(`[api/chat] usando respaldo: ${motivo}`);
@@ -149,7 +153,7 @@ export async function POST(req: Request) {
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
     const messages: MsgLLM[] = [
-      { role: "system", content: systemPrompt(campoActivoId, cat) },
+      { role: "system", content: systemPrompt(campoActivoId, cat, general, tildados) },
       ...body.mensajes.slice(-10).map((m): MsgLLM => (m.rol === "usuario" ? { role: "user", content: m.texto } : { role: "assistant", content: m.texto })),
     ];
     const ultimoMsg = messages[messages.length - 1];
