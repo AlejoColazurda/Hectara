@@ -33,6 +33,11 @@
   --color-sidebar: #efede5;
 }
 
+:root {
+  /* La app es solo clara: evita que el navegador la oscurezca automáticamente */
+  color-scheme: light;
+}
+
 html,
 body {
   background: var(--color-canvas);

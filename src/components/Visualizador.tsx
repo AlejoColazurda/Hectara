@@ -1,10 +1,11 @@
 import { ChevronRight, FileText, Landmark, Leaf, Percent, Scale, TrendingDown, WavesHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { campos, getArrendatario, getCampo } from "@/data/campos";
+import { getArrendatario, getCampo } from "@/data/campos";
 import { fmtNum, fmtUsd, simularContrato, type VariablesContrato } from "@/lib/agronomy";
 import { UMBRAL_COBERTURA, diagnosticar } from "@/lib/diagnostico";
 import { VARIABLES_BASE } from "@/lib/respuestas";
+import SelectorCampo from "./SelectorCampo";
 import { Badge, Card, SEMAFORO_STYLE, ScoreRing, SemaforoLuces, cx } from "./ui";
 
 interface Props {
@@ -36,13 +37,7 @@ export default function Visualizador({ campoId, onCampo, onIrAlChat, onPreguntar
                 {campo.nombre} <span className="font-normal text-faint">· {campo.hectareas} ha · {campo.localidad}</span>
               </h1>
             </div>
-            <div className="flex rounded-xl border border-line bg-surface p-1">
-              {campos.map((c) => (
-                <button key={c.id} onClick={() => onCampo(c.id)} className={cx("rounded-lg px-3 py-1.5 text-[13px]", c.id === campoId ? "bg-brand text-white" : "text-muted hover:bg-subtle")}>
-                  {c.nombre}
-                </button>
-              ))}
-            </div>
+            <SelectorCampo value={campoId} onChange={onCampo} />
           </div>
 
           {/* Fila 1: puntaje + KPIs */}

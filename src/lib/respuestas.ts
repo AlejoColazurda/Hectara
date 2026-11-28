@@ -16,6 +16,8 @@ export interface Mensaje {
   texto: string;
   tarjeta?: Tarjeta;
   sugerencias?: string[];
+  fuente?: "ia" | "respaldo";
+  imagen?: string; // data URL de la foto adjunta (solo mensajes del usuario)
 }
 
 export const VARIABLES_BASE: VariablesContrato = {
@@ -42,6 +44,24 @@ function campoMencionado(texto: string, activo: string): string {
   const t = norm(texto);
   const c = campos.find((c) => t.includes(norm(c.nombre)));
   return c?.id ?? activo;
+}
+
+// Preguntas de seguimiento según la tarjeta que se mostró (las usa también /api/chat).
+export function sugerenciasPara(tarjeta: Tarjeta | undefined, campoId: string): string[] {
+  const campo = getCampo(campoId);
+  const arr = getArrendatario(campo.arrendatarioId);
+  switch (tarjeta?.tipo) {
+    case "simulacion":
+      return ["Armá el anexo con estas condiciones", "Mostrame el tablero", "¿Y si exijo el 50%?"];
+    case "anexo":
+      return ["¿Qué penalidad conviene poner?", "Mostrame el tablero", `Ver la ficha de ${arr.nombre}`];
+    case "ficha":
+      return ["¿Le renuevo el contrato?", "¿Qué condiciones le pongo?"];
+    case "diagnostico":
+      return ["¿Qué pasa si exijo reponer el 80%?", `Ver la ficha de ${arr.nombre}`, "Armá el anexo para el próximo contrato"];
+    default:
+      return [`¿Cómo quedó ${campo.nombre} esta campaña?`, "Compará mis tres campos"];
+  }
 }
 
 export function responder(texto: string, campoActivoId: string): Omit<Mensaje, "id" | "rol"> {

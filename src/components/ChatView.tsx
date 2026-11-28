@@ -1,16 +1,19 @@
-import { ArrowUp, ChevronDown, Clock, FileText, Gauge, MapPin, Mic, Plus, ShieldCheck, SlidersHorizontal, Sprout, TrendingDown, WavesHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Clock, FileText, Gauge, MapPin, ShieldCheck, SlidersHorizontal, TrendingDown, WavesHorizontal } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { campos, conversaciones, getArrendatario, propietaria } from "@/data/campos";
 import { fmtUsd } from "@/lib/agronomy";
 import { diagnosticar } from "@/lib/diagnostico";
 import type { Mensaje } from "@/lib/respuestas";
+import Composer, { type ImagenAdjunta } from "./Composer";
 import TarjetaChat from "./TarjetasChat";
 import { Badge, LoteSilueta, SEMAFORO_STYLE, SectionLabel, cx } from "./ui";
 
 interface Props {
   mensajes: Mensaje[];
   pensando: boolean;
-  onEnviar: (texto: string) => void;
+  campoActivo: string;
+  onCampo: (id: string) => void;
+  onEnviar: (texto: string, imagen?: ImagenAdjunta) => void;
   onVerTablero: (campoId: string) => void;
   onVerFicha: (campoId: string) => void;
 }
@@ -22,7 +25,7 @@ const SUGERENCIAS = [
   { icon: <FileText size={15} />, texto: "Armá el anexo para el próximo contrato" },
 ];
 
-export default function ChatView({ mensajes, pensando, onEnviar, onVerTablero, onVerFicha }: Props) {
+export default function ChatView({ mensajes, pensando, campoActivo, onCampo, onEnviar, onVerTablero, onVerFicha }: Props) {
   const finRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -39,20 +42,22 @@ export default function ChatView({ mensajes, pensando, onEnviar, onVerTablero, o
               <ShieldCheck size={28} />
             </span>
           </div>
-          <h1 className="text-center text-[34px] font-semibold tracking-tight">Hola, {propietaria.nombre.split(" ")[0]}. ¿Qué analizamos hoy?</h1>
+          <h1 className="text-center text-[26px] font-semibold leading-tight tracking-tight sm:text-[34px]">Hola, {propietaria.nombre.split(" ")[0]}. ¿Qué analizamos hoy?</h1>
           <p className="mt-2 max-w-[470px] text-center text-[15px] leading-relaxed text-muted">
             Preguntá por tus campos y obtené <span className="font-medium text-accent">diagnósticos, US$ en juego y cláusulas</span> para tus contratos al instante.
           </p>
 
           <button
             onClick={() => onEnviar("¿Cómo quedaron mis campos esta campaña?")}
-            className="mt-5 inline-flex items-center gap-2 rounded-full border border-red/20 bg-red-soft px-3.5 py-1.5 text-[13px] text-red hover:border-red/40"
+            className="mt-5 inline-flex max-w-full items-center gap-2 rounded-2xl border border-red/20 bg-red-soft px-3.5 py-1.5 text-left text-[13px] text-red hover:border-red/40 sm:rounded-full"
           >
-            <TrendingDown size={14} />
-            Esta campaña tus campos perdieron <span className="font-semibold">{fmtUsd(perdidaTotal)}</span> en suelo
+            <TrendingDown size={14} className="shrink-0" />
+            <span>
+              Esta campaña tus campos perdieron <span className="font-semibold">{fmtUsd(perdidaTotal)}</span> en suelo
+            </span>
           </button>
 
-          <Composer onEnviar={onEnviar} className="mt-6" autoFocus />
+          <Composer onEnviar={onEnviar} campoActivo={campoActivo} onCampo={onCampo} className="mt-6" autoFocus />
 
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {SUGERENCIAS.map((s) => (
@@ -98,7 +103,11 @@ export default function ChatView({ mensajes, pensando, onEnviar, onVerTablero, o
         <div className="mx-auto max-w-[760px] space-y-6 px-6 py-8">
           {mensajes.map((m) =>
             m.rol === "usuario" ? (
-              <div key={m.id} className="flex justify-end animate-fade-up">
+              <div key={m.id} className="flex flex-col items-end gap-1.5 animate-fade-up">
+                {m.imagen && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={m.imagen} alt="Planilla adjunta" className="max-h-48 rounded-2xl border border-line object-cover" />
+                )}
                 <div className="max-w-[80%] rounded-2xl rounded-br-md bg-[#E9E6DC] px-4 py-2.5 text-[15px]">{m.texto}</div>
               </div>
             ) : (
@@ -120,6 +129,7 @@ export default function ChatView({ mensajes, pensando, onEnviar, onVerTablero, o
                       ))}
                     </div>
                   )}
+                  {m.fuente === "respaldo" && <p className="text-[11px] text-faint">Respuesta en modo respaldo (sin IA)</p>}
                 </div>
               </div>
             ),
@@ -136,7 +146,7 @@ export default function ChatView({ mensajes, pensando, onEnviar, onVerTablero, o
         </div>
       </div>
       <div className="mx-auto w-full max-w-[760px] px-6 pb-5">
-        <Composer onEnviar={onEnviar} compact />
+        <Composer onEnviar={onEnviar} campoActivo={campoActivo} onCampo={onCampo} compact />
         <p className="mt-2 text-center text-[11px] text-faint">Los US$ y el puntaje salen de fórmulas fijas, no de la IA. Revisá los anexos antes de firmar.</p>
       </div>
     </div>
@@ -157,57 +167,6 @@ function RichText({ texto }: { texto: string }) {
         ),
       )}
     </>
-  );
-}
-
-function Composer({ onEnviar, className, compact, autoFocus }: { onEnviar: (t: string) => void; className?: string; compact?: boolean; autoFocus?: boolean }) {
-  const [texto, setTexto] = useState("");
-  const enviar = () => {
-    const t = texto.trim();
-    if (!t) return;
-    onEnviar(t);
-    setTexto("");
-  };
-  return (
-    <div className={cx("w-full rounded-[22px] border border-line bg-surface shadow-[0_2px_12px_rgba(24,32,26,0.06)] focus-within:border-line-strong", className)}>
-      <textarea
-        value={texto}
-        autoFocus={autoFocus}
-        onChange={(e) => setTexto(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            enviar();
-          }
-        }}
-        rows={compact ? 1 : 2}
-        placeholder="Preguntá algo sobre tus campos…"
-        className="block w-full resize-none bg-transparent px-4 pt-3.5 text-[15px] outline-none placeholder:text-faint"
-      />
-      <div className="flex items-center gap-2 px-3 pb-3 pt-1">
-        <button aria-label="Adjuntar planilla o foto" className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-muted hover:bg-subtle">
-          <Plus size={16} />
-        </button>
-        <div className="flex-1" />
-        <button className="hidden items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[13px] text-muted hover:bg-subtle sm:inline-flex">
-          <SlidersHorizontal size={14} /> Herramientas
-        </button>
-        <button className="hidden items-center gap-1 rounded-full px-2 py-1.5 text-[13px] text-muted hover:bg-subtle sm:inline-flex">
-          <Sprout size={14} className="text-brand" /> Agro · Auto <ChevronDown size={13} />
-        </button>
-        <button aria-label="Dictar" className="flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-subtle">
-          <Mic size={16} />
-        </button>
-        <button
-          aria-label="Enviar"
-          onClick={enviar}
-          disabled={!texto.trim()}
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white transition-opacity hover:bg-brand-hover disabled:opacity-40"
-        >
-          <ArrowUp size={16} />
-        </button>
-      </div>
-    </div>
   );
 }
 

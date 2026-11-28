@@ -10,16 +10,48 @@ interface Props {
   onSeccion: (s: Seccion) => void;
   onNuevoChat: () => void;
   onAbrirConversacion: (titulo: string, campoId?: string) => void;
-  collapsed: boolean;
+  collapsed: boolean; // solo escritorio: barra angosta de iconos
   onToggle: () => void;
+  mobileOpen: boolean; // solo celular: panel superpuesto
+  onCloseMobile: () => void;
 }
 
-export default function Sidebar({ seccion, onSeccion, onNuevoChat, onAbrirConversacion, collapsed, onToggle }: Props) {
+export default function Sidebar({ seccion, onSeccion, onNuevoChat, onAbrirConversacion, collapsed, onToggle, mobileOpen, onCloseMobile }: Props) {
   const [abiertos, setAbiertos] = useState<Record<string, boolean>>({ "el-ombu": true, "la-esperanza": true, "san-ramon": false, sin: true });
 
-  if (collapsed) {
+  const grupos = [
+    ...campos.map((c) => ({ id: c.id, titulo: c.nombre, items: conversaciones.filter((x) => x.campoId === c.id) })),
+    { id: "sin", titulo: "Sin campo", items: conversaciones.filter((x) => !x.campoId) },
+  ];
+
+  return (
+    <>
+      {/* Celular: oscurece el chat detrás del menú; tocar afuera lo cierra */}
+      {mobileOpen && <button aria-label="Cerrar menú" onClick={onCloseMobile} className="fixed inset-0 z-40 bg-ink/45 backdrop-blur-[1px] md:hidden" />}
+      {collapsed && <RailColapsado seccion={seccion} onSeccion={onSeccion} onNuevoChat={onNuevoChat} onToggle={onToggle} />}
+      <PanelCompleto
+        className={cx(
+          "fixed inset-y-0 left-0 z-50 shadow-2xl transition-transform duration-200 md:shadow-none",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          collapsed ? "md:hidden" : "md:static md:z-auto md:translate-x-0",
+        )}
+        grupos={grupos}
+        abiertos={abiertos}
+        setAbiertos={setAbiertos}
+        seccion={seccion}
+        onSeccion={onSeccion}
+        onNuevoChat={onNuevoChat}
+        onAbrirConversacion={onAbrirConversacion}
+        onCerrar={() => (mobileOpen ? onCloseMobile() : onToggle())}
+      />
+    </>
+  );
+}
+
+function RailColapsado({ seccion, onSeccion, onNuevoChat, onToggle }: Pick<Props, "seccion" | "onSeccion" | "onNuevoChat" | "onToggle">) {
+  {
     return (
-      <aside className="flex w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-sidebar py-3">
+      <aside className="hidden w-14 shrink-0 flex-col items-center gap-2 border-r border-line bg-sidebar py-3 md:flex">
         <IconBtn label="Abrir menú" onClick={onToggle}>
           <PanelLeft size={18} />
         </IconBtn>
@@ -35,14 +67,19 @@ export default function Sidebar({ seccion, onSeccion, onNuevoChat, onAbrirConver
       </aside>
     );
   }
+}
 
-  const grupos = [
-    ...campos.map((c) => ({ id: c.id, titulo: c.nombre, items: conversaciones.filter((x) => x.campoId === c.id) })),
-    { id: "sin", titulo: "Sin campo", items: conversaciones.filter((x) => !x.campoId) },
-  ];
+interface PanelProps extends Pick<Props, "seccion" | "onSeccion" | "onNuevoChat" | "onAbrirConversacion"> {
+  className: string;
+  grupos: { id: string; titulo: string; items: typeof conversaciones }[];
+  abiertos: Record<string, boolean>;
+  setAbiertos: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
+  onCerrar: () => void;
+}
 
+function PanelCompleto({ className, grupos, abiertos, setAbiertos, seccion, onSeccion, onNuevoChat, onAbrirConversacion, onCerrar }: PanelProps) {
   return (
-    <aside className="flex w-[264px] shrink-0 flex-col border-r border-line bg-sidebar">
+    <aside className={cx("flex w-[272px] max-w-[85vw] shrink-0 flex-col border-r border-line bg-sidebar md:w-[264px]", className)}>
       <div className="flex h-14 items-center justify-between px-3">
         <div className="flex items-center gap-2 pl-1">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-white">
@@ -50,7 +87,7 @@ export default function Sidebar({ seccion, onSeccion, onNuevoChat, onAbrirConver
           </span>
           <span className="text-[15px] font-semibold tracking-tight">SueloSeguro</span>
         </div>
-        <IconBtn label="Cerrar menú" onClick={onToggle}>
+        <IconBtn label="Cerrar menú" onClick={onCerrar}>
           <PanelLeft size={18} />
         </IconBtn>
       </div>
