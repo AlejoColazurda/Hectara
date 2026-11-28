@@ -1,4 +1,4 @@
-import { Camera, Columns3, Pause, Play, Satellite, Sparkles, Trash, Upload, Video } from "lucide-react";
+import { Camera, Columns3, Eye, EyeOff, Pause, Play, Satellite, Sparkles, Trash, Upload, Video } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ImagenSatelital } from "@/lib/satelite";
 import { getCampo, type Campo } from "@/data/campos";
@@ -263,37 +263,117 @@ function VistaCamara({ registro, hayCamaras, onBorrar, onCargar }: { registro: R
       </div>
     );
   }
+  return <RegistroVisto key={registro.id} registro={registro} onBorrar={onBorrar} onCargar={onCargar} />;
+}
+
+// Lee los números del texto de detección ("Soja · cobertura 60% · suelo desnudo 40%").
+function leerDeteccion(t = "") {
+  const num = (re: RegExp) => {
+    const m = t.match(re);
+    return m ? Number(m[1]) : null;
+  };
+  return { cultivo: t.split(" · ")[0] || null, cobertura: num(/cobertura (\d+)%/), desnudo: num(/suelo desnudo (\d+)%/), erosion: t.match(/erosión (\w+)/)?.[1] ?? null };
+}
+
+// Foto del registro arriba (limpia, solo con las zonas) y la lectura de la IA abajo, fácil de leer.
+function RegistroVisto({ registro, onBorrar, onCargar }: { registro: RegistroCamara; onBorrar: (id: string) => void; onCargar: () => void }) {
+  const [resaltada, setResaltada] = useState<number | null>(null);
+  const [verZonas, setVerZonas] = useState(true);
+  const zonas = registro.zonas ?? [];
+  const m = leerDeteccion(registro.deteccion);
+  const conNumeros = m.cobertura !== null;
+  const desnudo = m.desnudo ?? (m.cobertura !== null ? 100 - m.cobertura : 0);
+
   return (
-    <div className="relative aspect-[16/10] w-full bg-[#2a332b]">
-      {registro.src ? (
-        registro.tipo === "video" ? (
-          <video src={registro.src} className="h-full w-full object-cover" autoPlay muted loop playsInline />
+    <div>
+      <div className="relative aspect-[16/10] w-full bg-[#2a332b]">
+        {registro.src ? (
+          registro.tipo === "video" ? (
+            <video src={registro.src} className="h-full w-full object-cover" autoPlay muted loop playsInline />
+          ) : (
+            <FotoConZonas registro={registro} zonas={verZonas ? zonas : []} resaltada={resaltada} />
+          )
         ) : (
-          <FotoConZonas registro={registro} />
-        )
-      ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
-          {registro.tipo === "video" ? <Video size={26} /> : <Camera size={26} />}
-          <p className="text-xs">Imagen de la cámara en preparación</p>
-        </div>
-      )}
-      <div className="absolute right-2 top-2 flex gap-1">
-        {registro.propio && (
-          <button onClick={() => onBorrar(registro.id)} aria-label="Borrar registro" title="Borrar registro" className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white hover:bg-red">
-            <Trash size={13} />
-          </button>
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
+            {registro.tipo === "video" ? <Video size={26} /> : <Camera size={26} />}
+            <p className="text-xs">Imagen de la cámara en preparación</p>
+          </div>
         )}
-        <button onClick={onCargar} className="inline-flex h-7 items-center gap-1 rounded-md bg-white/90 px-2 text-[11.5px] font-medium text-ink hover:bg-white">
-          <Upload size={12} /> Cargar registro
-        </button>
+        <div className="absolute right-2 top-2 flex gap-1">
+          {registro.propio && (
+            <button onClick={() => onBorrar(registro.id)} aria-label="Borrar registro" title="Borrar registro" className="flex h-7 w-7 items-center justify-center rounded-md bg-black/60 text-white hover:bg-red">
+              <Trash size={13} />
+            </button>
+          )}
+          <button onClick={onCargar} className="inline-flex h-7 items-center gap-1 rounded-md bg-white/90 px-2 text-[11.5px] font-medium text-ink hover:bg-white">
+            <Upload size={12} /> Cargar registro
+          </button>
+        </div>
+        <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red" /> {registro.camara}
+        </span>
       </div>
-      <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red" /> {registro.camara}
-      </span>
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3 pt-8">
-        <p className="text-[13px] font-semibold text-white">{registro.titulo}</p>
-        {registro.deteccion && <p className="mt-0.5 inline-block rounded bg-white/15 px-1.5 py-0.5 text-[11px] text-white">IA: {registro.deteccion}</p>}
-        {registro.resumen && <p className="mt-1 text-[11.5px] leading-snug text-white/85">{registro.resumen}</p>}
+
+      {/* Lectura de la IA, fuera de la foto para que no tape las zonas */}
+      <div className="space-y-3 border-t border-line bg-surface px-3.5 py-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold leading-snug">{registro.titulo}</p>
+            {(conNumeros || m.erosion) && (
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[11.5px] font-medium text-brand">
+                  <Sparkles size={11} /> {m.cultivo}
+                </span>
+                {m.erosion && <span className="rounded-full bg-red-soft px-2 py-0.5 text-[11.5px] font-medium text-red">Erosión {m.erosion}</span>}
+              </div>
+            )}
+          </div>
+          {zonas.length > 0 && (
+            <button
+              onClick={() => setVerZonas((v) => !v)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-2 py-1 text-[11.5px] font-medium text-muted hover:bg-subtle"
+            >
+              {verZonas ? <EyeOff size={12} /> : <Eye size={12} />} {verZonas ? "Ocultar zonas" : "Ver zonas"}
+            </button>
+          )}
+        </div>
+
+        {conNumeros ? (
+          <div>
+            <div className="flex h-2.5 overflow-hidden rounded-full bg-subtle">
+              <div className="bg-green" style={{ width: `${m.cobertura}%` }} />
+              <div className="bg-[#B07A3E]" style={{ width: `${desnudo}%` }} />
+            </div>
+            <div className="mt-1 flex justify-between text-[12px]">
+              <span className="font-medium text-green">Cobertura viva {m.cobertura}%</span>
+              <span className="font-medium text-[#8A5A26]">Suelo desnudo {desnudo}%</span>
+            </div>
+          </div>
+        ) : (
+          registro.deteccion && <p className="text-[12px] text-muted">IA: {registro.deteccion}</p>
+        )}
+
+        {verZonas && zonas.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" onMouseLeave={() => setResaltada(null)}>
+            {zonas.map((z, i) => (
+              <button
+                key={i}
+                onMouseEnter={() => setResaltada(i)}
+                onFocus={() => setResaltada(i)}
+                onClick={() => setResaltada((r) => (r === i ? null : i))}
+                className={cx("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium transition-colors", resaltada === i ? "border-ink bg-subtle" : "border-line")}
+              >
+                <span className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-black" style={{ backgroundColor: COLOR_ZONA[z.tipo] }}>
+                  {i + 1}
+                </span>
+                {z.etiqueta}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {registro.resumen && <p className="text-[12.5px] leading-snug text-muted">{registro.resumen}</p>}
+        {zonas.length > 0 && <p className="text-[11px] text-faint">Zonas marcadas por IA, aproximadas. Pasá el mouse por cada una para resaltarla.</p>}
       </div>
     </div>
   );
@@ -303,10 +383,9 @@ function VistaCamara({ registro, hayCamaras, onBorrar, onCargar }: { registro: R
 const COLOR_ZONA: Record<string, string> = { cultivo: "#4ADE80", suelo: "#F59E0B", rastrojo: "#EAB308", erosion: "#F87171", agua: "#60A5FA", otro: "#E5E7EB" };
 const ASPECTO_VISOR = 16 / 10; // el visor es aspect-[16/10] con object-cover
 
-function FotoConZonas({ registro }: { registro: RegistroCamara }) {
+function FotoConZonas({ registro, zonas, resaltada }: { registro: RegistroCamara; zonas: NonNullable<RegistroCamara["zonas"]>; resaltada: number | null }) {
   // Proporción real de la foto, para corregir el recorte de object-cover al ubicar las zonas.
   const [aspecto, setAspecto] = useState<number | null>(null);
-  const zonas = registro.zonas ?? [];
 
   // Pasa un % de la foto original a % del visor recortado.
   const ubicar = (x: number, y: number, ancho: number, alto: number) => {
@@ -328,20 +407,26 @@ function FotoConZonas({ registro }: { registro: RegistroCamara }) {
         <>
           {/* Barrido de "escaneo" y luego aparecen las zonas detectadas, una por una */}
           <div className="pointer-events-none absolute inset-x-0 h-0.5 bg-white/80 shadow-[0_0_14px_4px_rgba(255,255,255,0.45)]" style={{ animation: "escaneo 1.4s ease-in-out both" }} />
-          {zonas.map((z, i) => (
-            <div
-              key={i}
-              className="pointer-events-none absolute rounded-md border-2"
-              style={{ ...ubicar(z.x, z.y, z.ancho, z.alto), borderColor: COLOR_ZONA[z.tipo], backgroundColor: `${COLOR_ZONA[z.tipo]}1f`, animation: `aparecer 0.4s ease-out ${1 + i * 0.35}s both` }}
-            >
-              <span className="absolute left-0 top-0 -translate-y-full whitespace-nowrap rounded-t px-1.5 py-px text-[10.5px] font-semibold text-black" style={{ backgroundColor: COLOR_ZONA[z.tipo] }}>
-                {z.etiqueta}
-              </span>
-            </div>
-          ))}
-          <span className="absolute left-2 top-9 rounded-md bg-black/60 px-2 py-0.5 text-[10.5px] text-white/85" style={{ animation: `aparecer 0.4s ease-out ${1 + zonas.length * 0.35}s both` }}>
-            Zonas marcadas por IA · aproximadas
-          </span>
+          {zonas.map((z, i) => {
+            const activa = resaltada === null || resaltada === i;
+            return (
+              // La capa de afuera atenúa (transición); la de adentro hace la animación de entrada.
+              <div key={i} className="pointer-events-none absolute transition-opacity duration-200" style={{ ...ubicar(z.x, z.y, z.ancho, z.alto), opacity: activa ? 1 : 0.2, zIndex: resaltada === i ? 2 : 1 }}>
+                <div
+                  className="h-full w-full rounded-md border-2"
+                  style={{ borderColor: COLOR_ZONA[z.tipo], backgroundColor: resaltada === i ? `${COLOR_ZONA[z.tipo]}33` : `${COLOR_ZONA[z.tipo]}14`, animation: `aparecer 0.4s ease-out ${1 + i * 0.35}s both` }}
+                >
+                  <span
+                    className="absolute left-1 top-1 flex h-5 items-center gap-1 rounded-full px-1.5 text-[11px] font-bold text-black shadow"
+                    style={{ backgroundColor: COLOR_ZONA[z.tipo] }}
+                  >
+                    {i + 1}
+                    {resaltada === i && <span className="whitespace-nowrap font-semibold">{z.etiqueta}</span>}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
         </>
       )}
     </div>
